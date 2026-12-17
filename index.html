@@ -2029,6 +2029,8 @@ h1{font-size:26px!important;margin:4px 16px 2px!important;letter-spacing:-.4px!i
   }
 }
 </style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>window.lvDb=window.supabase.createClient('https://dhdnijbqnvadtcseynal.supabase.co','sb_publishable_V76UGKVwGf4nmaM92cThww__o4L6qfV',{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});</script>
 </head>
 <body>
 <div class="view" id="view"></div>
@@ -3406,7 +3408,7 @@ mail(){const i=$a('#aem'),b=$a('#abt'),f=i.parentNode;i.value=ls.get(LKEY)||'';
  i.oninput=()=>err('');
  const go1=async()=>{if(busy)return;const v=i.value.trim().toLowerCase();
   if(!RE.test(v)){err(v?'Проверьте адрес почты — он выглядит неверно':'Введите адрес электронной почты',f);return}
-  busy=true;email=v;i.blur();b.classList.add('busy');await wait(950);sendCode();busy=false;go('code')};
+  busy=true;email=v;i.blur();b.classList.add('busy');const {error}=await window.lvDb.auth.signInWithOtp({email:v,options:{shouldCreateUser:true}});busy=false;b.classList.remove('busy');if(error){err('Не удалось отправить код: '+error.message,f);return}ls.set(LKEY,v);go('code')};
  b.onclick=go1;i.onkeydown=e=>{if(e.key=='Enter')go1()};setTimeout(()=>i.focus(),700)},
 code(){$a('#aml').textContent=email;const inp=$a('#aci'),bx=[...$a('#aot').children].slice(0,6),rs=$a('#ars');let left=30,last=0;
  const draw=v=>{bx.forEach((s,i)=>{s.textContent=v[i]||'';s.className=v[i]?'f':'';});if(document.activeElement===inp&&v.length<6)bx[v.length].classList.add('c');if(v.length>last)pop(bx[v.length-1]);last=v.length};
@@ -3414,12 +3416,12 @@ code(){$a('#aml').textContent=email;const inp=$a('#aci'),bx=[...$a('#aot').child
  const tick=()=>{clearInterval(tmr);left=30;const u=()=>{if(left>0){rs.disabled=true;rs.textContent='Отправить код ещё раз через '+left+' с'}else{rs.disabled=false;rs.textContent='Отправить код ещё раз';clearInterval(tmr)}};u();tmr=setInterval(()=>{left--;u()},1000)};tick();
  inp.onfocus=inp.onblur=()=>draw(inp.value);
  inp.oninput=async()=>{const v=inp.value.replace(/\D/g,'').slice(0,6);inp.value=v;err('');draw(v);if(v.length<6||busy)return;
-  busy=true;inp.disabled=true;await wait(220);
-  if(v===code){bx.forEach((s,i)=>setTimeout(()=>{s.className='ok';pop(s)},i*55));buzz(20);await wait(650);busy=false;clearInterval(tmr);
-   const a=accs()[email];if(a){apply(email,a);go('done')}else go('name')}
-  else{tries++;bx.forEach(s=>s.className='bad');shake($a('#aot'));buzz([40,40,40]);
-   if(tries>=5){err('Слишком много попыток. Запросите новый код');await wait(900);busy=false;go('mail');return}
-   err('Неверный код. Осталось попыток: '+(5-tries));await wait(520);busy=false;inp.disabled=false;clr();inp.focus()}};
+  busy=true;inp.disabled=true;const {data,error}=await window.lvDb.auth.verifyOtp({email,token:v,type:'email'});
+  if(error||!data.user){tries++;bx.forEach(s=>s.className='bad');shake($a('#aot'));err(error?.message||'Неверный или просроченный код');busy=false;inp.disabled=false;clr();inp.focus();return}
+  bx.forEach((s,i)=>setTimeout(()=>{s.className='ok';pop(s)},i*55));buzz(20);clearInterval(tmr);
+  const {data:profile,error:profileError}=await window.lvDb.from('profiles').select('id,username,display_name,about,serial_number,avatar_path').eq('id',data.user.id).maybeSingle();
+  if(profileError){err('Не удалось загрузить профиль: '+profileError.message);busy=false;inp.disabled=false;return}
+  if(profile&&profile.username){const parts=(profile.display_name||'Пользователь').split(' ');apply(email,{id:data.user.id,first:parts.shift()||'Пользователь',last:parts.join(' '),user:profile.username,bio:profile.about||'',num:profile.serial_number||1});busy=false;go('done')}else{busy=false;go('name')}};
  rs.onclick=()=>{sendCode();err('');clr();inp.focus();tick();bx.forEach((s,i)=>setTimeout(()=>pop(s),i*40))};
  $a('#abk').onclick=()=>{clearInterval(tmr);go('mail')};
  $a('#aot').onclick=()=>inp.focus();setTimeout(()=>inp.focus(),650)},
@@ -3437,14 +3439,15 @@ user(){const i=$a('#aun'),ch=$a('#ach'),b=$a('#abt'),av=$a('#aav');let ok=false,
   if(!v){say('');return}
   const r=rule(v);if(r){say('bad',escH(r));return}
   say('','<u></u>Проверяем…');
-  dt=setTimeout(()=>{if(my!==tk)return;if(taken(v)){say('bad','@'+escH(v)+' уже занят');return}ok=true;b.classList.remove('off');say('ok','✓ @'+escH(v)+' свободен');pop(ch)},520)};
+  dt=setTimeout(async()=>{if(my!==tk)return;const {data:found,error}=await window.lvDb.from('profiles').select('id').eq('username',v).maybeSingle();if(my!==tk)return;const {data:{user}}=await window.lvDb.auth.getUser();if(error){say('bad','Не удалось проверить username');return}if((found&&found.id!==user?.id)||taken(v)){say('bad','@'+escH(v)+' уже занят');return}ok=true;b.classList.remove('off');say('ok','✓ @'+escH(v)+' свободен');pop(ch)},350)};
  i.oninput=()=>{const raw=i.value,v=raw.toLowerCase().replace(/[^a-z0-9_]/g,'');if(v!==raw){i.value=v;shake(i.parentNode)}av.textContent=v?v[0].toUpperCase():'@';check()};
  const sug=()=>{let u=email.split('@')[0].toLowerCase().replace(/[^a-z0-9_]/g,'_').replace(/^_+|_+$/g,'');if(!/^[a-z]/.test(u))u='u'+u;while(u.length<4)u+=Math.floor(Math.random()*10);u=u.slice(0,20);let k=u;while(taken(k))k=u+Math.floor(10+Math.random()*90);return k};
  i.value=sug();av.textContent=i.value[0].toUpperCase();check();
  const go1=async()=>{if(busy)return;if(!ok){shake(i.parentNode);buzz(30);return}
-  busy=true;b.classList.add('busy');i.blur();await wait(700);
-  if(taken(i.value)){busy=false;b.classList.remove('busy');say('bad','@'+escH(i.value)+' уже занят');ok=false;b.classList.add('off');return}
-  const a={first:pend.first,last:pend.last,user:i.value,bio:'',num:nextNum()};putAcc(email,a);apply(email,a);busy=false;go('done')};
+  busy=true;b.classList.add('busy');i.blur();const {data:{user},error:userError}=await window.lvDb.auth.getUser();if(userError||!user){busy=false;b.classList.remove('busy');err('Сессия входа потеряна. Войдите ещё раз');return}
+  const displayName=(pend.first+' '+(pend.last||'')).trim();const {data:profile,error}=await window.lvDb.from('profiles').update({username:i.value,display_name:displayName,updated_at:new Date().toISOString()}).eq('id',user.id).select('id,username,display_name,about,serial_number').single();
+  if(error){busy=false;b.classList.remove('busy');say('bad',error.code==='23505'?'Этот username уже занят':error.message);return}
+  const a={id:user.id,first:pend.first,last:pend.last,user:profile.username,bio:profile.about||'',num:profile.serial_number||1};apply(email,a);busy=false;go('done')};
  b.onclick=go1;i.onkeydown=e=>{if(e.key=='Enter')go1()};setTimeout(()=>i.focus(),700)},
 done(){$a('#adn').textContent=nm();buzz([15,50,25]);
  const N=me.num||1,e=$a('#asn'),t0=performance.now(),d=Math.min(900,300+N*40);
@@ -3461,14 +3464,14 @@ function open(){if(el)return;el=document.createElement('div');el.id='auth';
 function finish(){if(!el)return;const e=el;el=null;box=null;clearInterval(tmr);show(cur);
  e.classList.add('out');view.style.animation='auApp .75s cubic-bezier(.2,.9,.25,1)';dock.style.animation='auFade .9s ease';
  setTimeout(()=>{e.remove();view.style.animation='';dock.style.animation=''},900)}
-function apply(m,a){if(!a.num){a.num=nextNum();putAcc(m,a)}Object.assign(me,{first:a.first,last:a.last||'',bio:a.bio||'',user:a.user,email:m,num:a.num});ST.mail=m;ls.set(SKEY,m);ls.set(LKEY,m);syncDockAv()}
+function apply(m,a){Object.assign(me,{id:a.id||me.id,first:a.first,last:a.last||'',bio:a.bio||'',user:a.user,email:m,num:a.num||1,photo:a.photo||null});ST.mail=m;ls.set(SKEY,m);ls.set(LKEY,m);syncDockAv()}
 function saveMe(){if(me.email)putAcc(me.email,{first:me.first,last:me.last,bio:me.bio,user:me.user,num:me.num})}
 addEventListener('pagehide',saveMe);
 
 /* --- выход --- */
 PG.logout=t=>{if(!t.dataset.arm){t.dataset.arm=1;const o=t.textContent;t.textContent='Нажмите ещё раз, чтобы выйти';
   setTimeout(()=>{if(t.isConnected&&t.dataset.arm){delete t.dataset.arm;t.textContent=o}},3000);return}
- saveMe();ls.del(SKEY);document.querySelectorAll('.sheet').forEach(s=>s.remove());
+ saveMe();window.lvDb.auth.signOut();ls.del(SKEY);document.querySelectorAll('.sheet').forEach(s=>s.remove());
  Object.assign(me,{first:'',last:'',bio:'',user:'',email:'',num:0,photo:null});ST.mail='';cur=2;show(2);open()};
 
 /* --- смена юзернейма --- */
@@ -3492,10 +3495,8 @@ document.addEventListener('click',e=>{const it=e.target.closest('.sheet .it');if
  saveMe();ls.del(SKEY);document.querySelectorAll('.sheet').forEach(x=>x.remove());
  Object.assign(me,{first:'',last:'',bio:'',user:'',email:'',num:0,photo:null});ST.mail='';cur=2;show(2);open()});
 
-/* --- старт (обязательный вход) --- */
-const sess=ls.get(SKEY),acc=sess&&accs()[sess];
-if(acc){apply(sess,acc);syncDockAv();show(cur)}
-else{syncDockAv();show(cur);open()}
+/* --- старт: Supabase Auth --- */
+(async()=>{const {data}=await window.lvDb.auth.getSession();const user=data?.session?.user;if(user){const {data:p}=await window.lvDb.from('profiles').select('id,username,display_name,about,serial_number,avatar_path').eq('id',user.id).maybeSingle();if(p&&p.username){const parts=(p.display_name||'Пользователь').split(' ');apply(user.email||'',{id:user.id,first:parts.shift()||'Пользователь',last:parts.join(' '),user:p.username,bio:p.about||'',num:p.serial_number||1});syncDockAv();show(cur)}else{email=user.email||'';pend={first:'',last:''};syncDockAv();show(cur);open();go('name')}}else{syncDockAv();show(cur);open()}})();
 })();
 </script>
 <script>
@@ -5175,12 +5176,7 @@ function openChannelTypeStep(data,ov,onBack){
 /* Lovable official channel — Supabase connection */
 (()=>{
  const OWNER_EMAIL='sajfovahmad@gmail.com';
- const SB_URL='https://dhdnijbqnvadtcseynal.supabase.co';
- const SB_KEY='sb_publishable_V76UGKVwGf4nmaM92cThww__o4L6qfV';
- const db=window.supabase.createClient(SB_URL,SB_KEY,{
-  auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}
- });
- window.lvDb=db;
+ const db=window.lvDb;
  let ownerUser=null,loaded=false,loading=null,rt=null;
  const toast=t=>{if(typeof showFwToast==='function')showFwToast(t);else console.info('[Lovable]',t)};
  const mapPost=x=>({id:x.id,t:(x.title?x.title+'\n\n':'')+(x.body||''),img:x.media_url||'',o:0,tm:new Date(x.published_at||x.created_at).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})});
