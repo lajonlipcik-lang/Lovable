@@ -2071,7 +2071,7 @@ const rows=(f)=>[...P,...P,...P].map((p,i)=>f(p,i)).join('');
 const av=(p)=>{const ph=(p&&p.photo)||(p&&p.lvg&&typeof LV_GROUPS!=='undefined'&&LV_GROUPS[p.lvg]&&LV_GROUPS[p.lvg].photo)||'';return `<div class="av" style="overflow:hidden">${ph?`<img src="${ph}" alt="" style="width:100%;height:100%;object-fit:cover;display:block;border-radius:50%">`:ini(p[0])}</div>`};
 const VB='<svg class="vb" viewBox="0 0 24 24"><circle cx="12" cy="12" r="12" fill="#0a7aff"/><path d="M7.6 12.3l3 3 5.8-6.1" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const lvSubsText=n=>{n=Math.max(1,Number(n)||1);const m100=n%100,m10=n%10;const w=(m100>=11&&m100<=14)?'подписчиков':(m10===1?'подписчик':(m10>=2&&m10<=4?'подписчика':'подписчиков'));return n.toString().replace(/\B(?=(\d{3})+(?!\d))/g,' ')+' '+w};
-const CH=['Lovable','#3da9e6,#1d4fb8','Обновление: новый Маркет, Люмы и чистый дизайн','сегодня',1];CH.ch=1;CH.v=1;CH.subs=12480;
+const CH=['Lovable','#3da9e6,#1d4fb8','Официальный канал Lovable','',0];CH.ch=1;CH.v=1;CH.subs=0;
 const chRow=()=>`<div class="row"><div class="av chav"><i class="lg"></i></div><div class="t"><div class="n">${CH[0]}${VB}</div><div class="m">${CH[2]}</div></div><div style="text-align:right"><div class="tm">${CH[3]}</div>${CH[4]?`<div class="cnt" style="margin-top:4px;display:inline-block">${CH[4]}</div>`:''}</div></div>`;
 const S=[
  ()=>{const cs=P.filter(p=>!p.ch&&!isGrpChat(p));return `<h1>Контакты</h1><p class="sub">${cs.length} человек</p>`+cs.map(p=>`<div class="row">${av(p)}<div class="t"><div class="n">${p[0]}</div><div class="m">в сети недавно</div></div></div>`).join('')},
@@ -2314,7 +2314,7 @@ function glassSheet(){
 const fi=document.createElement('input');fi.type='file';fi.accept='image/*';fi.hidden=true;document.body.appendChild(fi);
 fi.onchange=async()=>{const f=fi.files[0];if(!f)return;if(window.lvUploadAvatar){const url=await window.lvUploadAvatar(f);if(url)me.photo=url}else me.photo=URL.createObjectURL(f);document.querySelectorAll('.ava').forEach(a=>{a.style.backgroundImage=`url(${me.photo})`;a.textContent=''});syncDockAv()};
 
-const lvDbCore=window.lvDb;
+const lvDbCore=window.lvDb;window.lvDbCore=lvDbCore;
 const lvToast=t=>{if(typeof showFwToast==='function')showFwToast(t);else console.warn('[Lovable]',t)};
 const lvFileExt=f=>({ 'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/avif':'avif','video/mp4':'mp4','video/quicktime':'mov','audio/mpeg':'mp3','audio/mp4':'m4a','application/pdf':'pdf' }[f.type]||'bin');
 const lvDataFile=async(v,name='image.jpg')=>{if(!v||!String(v).startsWith('data:'))return null;const r=await fetch(v);const b=await r.blob();return new File([b],name,{type:b.type||'image/jpeg'})};
@@ -2414,9 +2414,9 @@ async function lvHydrateAccount(user,profile){
   }
   const name=c.title||'Без названия';
   const row=[name,'#2563eb,#1d4ed8',c.description||'', '',0];row.convId=c.id;row.photo=ph;row.photoPath=c.photo_path||null;row.link=c.invite_code?'lovable.app/+'+c.invite_code:(c.username?'@'+c.username:'');
-  if(c.kind==='channel'){row.ch=1;row.owner=c.memberRole==='owner'||c.memberRole==='admin'?1:0;row.isCommunityChannel=1;row.subs=cm.length;row.isPub=!!c.is_public;row.desc=c.description||'';row.noCopy=!!c.settings?.noCopy;row.joinReq=!!c.settings?.joinReq;row.allowWrite=!!c.settings?.allowWrite}
+  if(c.kind==='channel'){row.ch=1;row.owner=c.memberRole==='owner'||c.memberRole==='admin'?1:0;row.photoPath=c.photo_path||null;row.isCommunityChannel=1;row.subs=cm.length;row.isPub=!!c.is_public;row.desc=c.description||'';row.noCopy=!!c.settings?.noCopy;row.joinReq=!!c.settings?.joinReq;row.allowWrite=!!c.settings?.allowWrite}
   else{
-   row.grp=1;row.lvg=c.id;row.owner=c.memberRole==='owner'?1:0;
+   row.grp=1;row.lvg=c.id;row.owner=c.memberRole==='owner'?1:0;row.photoPath=c.photo_path||null;
    const g={id:c.id,name,photo:ph,desc:c.description||'',type:c.is_public?'Публичная':'Частная',links:1,link:row.link,history:c.settings?.history||'Скрыта',topics:!!c.settings?.topics,reactions:c.settings?.reactions||'Все реакции',welcome:false,perms:14,autoDel:c.settings?.autoDel||'Нет',members:cm.map(x=>({n:x.profiles?.display_name||x.profiles?.username||'Участник',owner:x.role==='owner',admin:x.role==='admin',userId:x.user_id,st:'был(а) недавно'})),msgs:[],banner:false,convId:c.id};
    LV_GROUPS[c.id]=g;
    const recent=await lvLoadMessages(c.id);g.msgs=recent.map(x=>({t:x.t,tm:x.tm,id:x.id,o:x.o}));
@@ -2542,8 +2542,7 @@ function forwardSheet(msg,fromName){
 }
 const isGrpChat=p=>!!(p&&!p.ch&&(p.grp||p.lvg||/чат|команда/i.test(p[0]||'')));
 async function chatSheet(p){if(p.userId&&!p.convId){const cid=await window.lvCreateDirect(p.userId);if(cid)p=P.find(x=>x.convId===cid)||p}const n0=p[0],isG=isGrpChat(p);if(p.convId){chats[n0]=await lvLoadMessages(p.convId)}
- const m=chats[n0]||(chats[n0]=isG?[{t:p[2]||'Группа создана.',o:0,tm:p[3]||hm()}]:[{t:p[2],o:0,tm:p[3]},{t:'Что нового?',o:0,tm:p[3]},{t:'Тестирую новую стеклянную панель',o:1,tm:p[3],q:{n:n0,t:'Что нового?'}},{t:'Выглядит супер!',o:0,tm:p[3],rx:1}]);
- if(!p.ch&&!isG&&!m.some(x=>x.gift)&&typeof NFT_ITEMS!=='undefined'&&NFT_ITEMS.length){const g0=NFT_ITEMS[n0.length%NFT_ITEMS.length];m.push({gift:{id:g0.id,n:g0.n,num:g0.num,r:g0.r,p:g0.p,glow:g0.glow,acc:g0.acc,img:g0.img,date:'сегодня в '+(p[3]||'15:42')},o:0,tm:p[3]||'15:42'})}
+ const m=chats[n0]||(chats[n0]=[]);
  let reply=null,lp,lx=0,ly=0,lt=0,li=-1;
  const gObj=(p.lvg&&typeof LV_GROUPS!=='undefined')?LV_GROUPS[p.lvg]:null;const isOwnCh=!!(p.ch&&p.owner),canWrite=p.ch?(isOwnCh||!!p.allowWrite):((gObj?gObj.allowWrite!==false:p.allowWrite!==false)||!!p.owner);const rxMode=(gObj&&gObj.reactions)||p.reactions||'Все реакции';const noCopyOn=!!(p.ch&&p.noCopy&&!p.owner);const chTitle=p.ch?(escH(n0)+VB):escH(n0);const chSub=p.ch?lvSubsText(p.subs||1):(isG?(canWrite?'группа':'только админы'):'в сети');
  const s=sheet(`<div class="wall"><div class="wall-img"></div><i></i><i></i><i></i></div><div class="sc"><div class="msgs" id="msgs"></div></div><div class="ch"><button class="gb pill" data-a="back">${SV.back}<span>${p[4]||''}</span></button><div class="gb tpill"><b>${chTitle}</b><span id="st">${chSub}</span></div><div class="av2 pr${p.ch?' chav':''}" style="overflow:hidden">${p.photo?`<img src="${p.photo}" alt="" style="width:100%;height:100%;object-fit:cover;display:block;border-radius:50%">`:(p.ch&&!isOwnCh?'<i class="lg"></i>':ini(n0))}</div></div><div class="inw${canWrite?'':' chnl'}"><button class="chbar" id="chb"></button><div class="rp" id="rp" hidden></div><div class="inp"><button class="gb rb" id="at"><svg viewBox="0 0 20 20" style="width:22px;height:22px"><path d="M15.5 9.5l-5.6 5.6a3.4 3.4 0 01-4.8-4.8l6-6a2.3 2.3 0 013.3 3.2l-6 6a1.1 1.1 0 01-1.6-1.6l5.4-5.4"/></svg></button><div class="box"><textarea rows="1" id="ti" placeholder="${!canWrite?(p.ch?'Писать может владелец':'Писать могут только админы'):(isOwnCh?'Пост в канал':'Сообщение')}"></textarea></div><button class="gb rb" id="ab"><svg class="mic" viewBox="0 0 20 20"><rect x="7" y="2" width="6" height="10" rx="3"/><path d="M4 9.5a6 6 0 0012 0M10 15.5V18"/></svg><i class="lg lgb"></i></button></div></div>`);
@@ -5328,7 +5327,7 @@ function openChannelTypeStep(data,ov,onBack){
  async function loadPosts(){
   const r=await db.from('channel_posts').select('id,title,body,media_url,status,published_at,created_at').order('created_at',{ascending:true});
   if(r.error){toast('Не удалось загрузить официальный канал: '+r.error.message);return}
-  chats.Lovable=(r.data||[]).filter(x=>ownerUser||x.status==='published').map(map);
+  chats.Lovable=(r.data||[]).filter(x=>ownerUser||x.status==='published').map(map);if(chats.Lovable.length){const last=chats.Lovable[chats.Lovable.length-1];CH[2]=last.t||'Фото';CH[3]=last.tm;CH[4]=0}
  }
  async function setOwner(session){
   ownerUser=session&&session.user&&String(session.user.email||'').toLowerCase()===OWNER?session.user:null;
