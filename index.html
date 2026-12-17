@@ -2351,7 +2351,7 @@ async function lvSignedMedia(path){
 async function lvSendMessage(conversationId,body='',mediaPath=null,mediaType=null,replyTo=null){
  const {data,error}=await lvDbCore.from('messages').insert({conversation_id:conversationId,sender_id:me.id,body,media_path:mediaPath,media_type:mediaType,reply_to:replyTo}).select('id,conversation_id,sender_id,body,media_path,media_type,reply_to,created_at').single();
  if(error){lvToast('Сообщение не отправлено: '+error.message);return null}
- await lvDbCore.from('conversations').update({last_message_at:data.created_at,updated_at:data.created_at}).eq('id',conversationId);
+
  const url=data.media_path?await lvSignedMedia(data.media_path):null;
  return {id:data.id,t:data.body,img:url||'',o:true,tm:new Date(data.created_at).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}),mediaPath:data.media_path,mediaType:data.media_type,replyTo:data.reply_to};
 }
@@ -2637,7 +2637,9 @@ async function chatSheet(p){const n0=p[0],isG=isGrpChat(p);if(p.convId){chats[n0
  box.addEventListener('touchmove',e=>{if(!swB||p.ch||e.touches.length!==1)return;if(swMode===0)swMove(e.touches[0].clientX,e.touches[0].clientY);if(swMode===1){e.preventDefault();e.stopPropagation();swMove(e.touches[0].clientX,e.touches[0].clientY)}},{passive:false});
  box.addEventListener('pointerup',e=>{clearTimeout(lp);const wasSw=swDid;if(swB)swEnd(true);const b=e.target.closest('.b');if(wasSw||!b||b.classList.contains('dots')||Math.hypot(e.clientX-lx,e.clientY-ly)>8)return;const i=+b.dataset.i,t=performance.now();if(li===i&&t-lt<320){react(i);li=-1}else{li=i;lt=t}});
  box.addEventListener('pointercancel',()=>{clearTimeout(lp);swEnd(false)});box.addEventListener('contextmenu',e=>e.preventDefault());
- draw()}
+ draw();
+ if(p.convId&&window.lvDbCore){if(window.lvChatRealtime)window.lvDbCore.removeChannel(window.lvChatRealtime);window.lvChatRealtime=window.lvDbCore.channel('lovable-messages-'+p.convId).on('postgres_changes',{event:'INSERT',schema:'public',table:'messages',filter:'conversation_id=eq.'+p.convId},async payload=>{const row=payload.new;if(!row||row.sender_id===me.id||m.some(x=>x.id===row.id))return;const item={id:row.id,t:row.body||'',img:row.media_path?await lvSignedMedia(row.media_path):'',o:false,tm:new Date(row.created_at).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}),mediaPath:row.media_path,mediaType:row.media_type};m.push(item);draw(false,m.length-1)}).subscribe()}
+}
 const ST={n:{msg:1,grp:1,snd:1,pre:1,bdg:1},p:{ph:1,seen:0,pic:0,call:1},t:{lock:0,tf:0,fw:1,an:1},lang:0,fs:16,br:20,fav:['Идея: стеклянная панель с каплей','Купить билеты на пятницу']};
 const LN=['Русский','English','Кыргызча','Українська'],OP=['Все','Мои контакты','Никто'];
 const SVx=(d,z)=>`<svg viewBox='0 0 24 24' style='width:${z||22}px;height:${z||22}px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round'>${d}</svg>`;
