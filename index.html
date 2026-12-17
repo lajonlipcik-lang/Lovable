@@ -2313,6 +2313,117 @@ function glassSheet(){
 }
 const fi=document.createElement('input');fi.type='file';fi.accept='image/*';fi.hidden=true;document.body.appendChild(fi);
 fi.onchange=async()=>{const f=fi.files[0];if(!f)return;if(window.lvUploadAvatar){const url=await window.lvUploadAvatar(f);if(url)me.photo=url}else me.photo=URL.createObjectURL(f);document.querySelectorAll('.ava').forEach(a=>{a.style.backgroundImage=`url(${me.photo})`;a.textContent=''});syncDockAv()};
+
+const lvDbCore=window.lvDb;
+const lvToast=t=>{if(typeof showFwToast==='function')showFwToast(t);else console.warn('[Lovable]',t)};
+const lvFileExt=f=>({ 'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/avif':'avif','video/mp4':'mp4','video/quicktime':'mov','audio/mpeg':'mp3','audio/mp4':'m4a','application/pdf':'pdf' }[f.type]||'bin');
+const lvDataFile=async(v,name='image.jpg')=>{if(!v||!String(v).startsWith('data:'))return null;const r=await fetch(v);const b=await r.blob();return new File([b],name,{type:b.type||'image/jpeg'})};
+async function lvUploadAvatar(file){
+ const uid=me.id;if(!uid||!file)return null;
+ const path=uid+'/avatar-'+Date.now()+'.'+lvFileExt(file);
+ const {error}=await lvDbCore.storage.from('avatars').upload(path,file,{upsert:true,contentType:file.type||'image/jpeg'});
+ if(error){lvToast('Не удалось загрузить фото профиля: '+error.message);return null}
+ const {data}=lvDbCore.storage.from('avatars').getPublicUrl(path);
+ const {error:pe}=await lvDbCore.from('profiles').update({avatar_path:path,updated_at:new Date().toISOString()}).eq('id',uid);
+ if(pe){lvToast('Фото загружено, но профиль не обновлён: '+pe.message);return null}
+ me.avatarPath=path;return data.publicUrl;
+}
+async function lvUploadConversationFile(file,conversationId){
+ if(!me.id||!file||!conversationId)return null;
+ const path=conversationId+'/'+me.id+'/'+Date.now()+'-'+Math.random().toString(36).slice(2,8)+'.'+lvFileExt(file);
+ const {error}=await lvDbCore.storage.from('conversation-media').upload(path,file,{upsert:false,contentType:file.type||'application/octet-stream'});
+ if(error){lvToast('Не удалось загрузить файл: '+error.message);return null}
+ return path;
+}
+async function lvSignedMedia(path){
+ if(!path)return null;
+ const {data,error}=await lvDbCore.storage.from('conversation-media').createSignedUrl(path,3600);
+ if(error){console.warn('media url',error.message);return null}
+ return data.signedUrl;
+}
+async function lvSendMessage(conversationId,body='',mediaPath=null,mediaType=null,replyTo=null){
+ const {data,error}=await lvDbCore.from('messages').insert({conversation_id:conversationId,sender_id:me.id,body,media_path:mediaPath,media_type:mediaType,reply_to:replyTo}).select('id,conversation_id,sender_id,body,media_path,media_type,reply_to,created_at').single();
+ if(error){lvToast('Сообщение не отправлено: '+error.message);return null}
+ await lvDbCore.from('conversations').update({last_message_at:data.created_at,updated_at:data.created_at}).eq('id',conversationId);
+ const url=data.media_path?await lvSignedMedia(data.media_path):null;
+ return {id:data.id,t:data.body,img:url||'',o:true,tm:new Date(data.created_at).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}),mediaPath:data.media_path,mediaType:data.media_type,replyTo:data.reply_to};
+}
+async function lvLoadMessages(conversationId){
+ const {data,error}=await lvDbCore.from('messages').select('id,conversation_id,sender_id,body,media_path,media_type,reply_to,created_at').eq('conversation_id',conversationId).is('deleted_at',null).order('created_at',{ascending:true}).limit(500);
+ if(error){lvToast('Не удалось загрузить историю: '+error.message);return []}
+ return await Promise.all((data||[]).map(async x=>({id:x.id,t:x.body||'',img:x.media_path?await lvSignedMedia(x.media_path):'',o:x.sender_id===me.id,tm:new Date(x.created_at).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}),mediaPath:x.media_path,mediaType:x.media_type,replyTo:x.reply_to})));
+}
+async function lvCreateConversation(kind,title,description='',settings={},photoData='',extra={}){
+ const payload={kind,title:title||null,description,settings,created_by:me.id,...extra};
+ const {data:c,error}=await lvDbCore.from('conversations').insert(payload).select('id').single();
+ if(error){lvToast('Не удалось создать чат: '+error.message);return null}
+ const {error:meError}=await lvDbCore.from('conversation_members').insert({conversation_id:c.id,user_id:me.id,role:'owner'});
+ if(meError){await lvDbCore.from('conversations').delete().eq('id',c.id);lvToast('Не удалось добавить владельца: '+meError.message);return null}
+ let photoPath=null;
+ if(photoData){
+  const file=typeof photoData==='string'?await lvDataFile(photoData,'community.'+(photoData.match(/^data:image\/([^;]+)/)?.[1]||'jpeg').replace('jpeg','jpg')):photoData;
+  if(file){photoPath=await lvUploadConversationFile(file,c.id);if(photoPath)await lvDbCore.from('conversations').update({photo_path:photoPath}).eq('id',c.id)}
+ }
+ return {id:c.id,photoPath};
+}
+async function lvHydrateAccount(user,profile){
+ if(!user||!profile)return;
+ const full=profile.display_name||'Пользователь',parts=full.split(' ');
+ const avatar=profile.avatar_path?(lvDbCore.storage.from('avatars').getPublicUrl(profile.avatar_path).data.publicUrl):null;
+ apply(user.email||'',{id:user.id,first:parts.shift()||'Пользователь',last:parts.join(' '),user:profile.username,bio:profile.about||'',num:profile.serial_number||1,photo:avatar});
+ me.avatarPath=profile.avatar_path||null;
+ P.splice(0,P.length);
+ Object.keys(chats).forEach(k=>delete chats[k]);
+ Object.keys(LV_GROUPS).forEach(k=>delete LV_GROUPS[k]);
+ const {data:members,error}=await lvDbCore.from('conversation_members').select('conversation_id,role,conversations(id,kind,title,description,photo_path,username,invite_code,is_public,last_message_at,settings)').eq('user_id',user.id);
+ if(error){lvToast('Не удалось загрузить список чатов: '+error.message);return}
+ const convs=(members||[]).map(x=>({...x.conversations,memberRole:x.role})).filter(c=>c&&c.id);
+ const ids=convs.map(c=>c.id);
+ let allMembers=[];
+ if(ids.length){const r=await lvDbCore.from('conversation_members').select('conversation_id,user_id,role,profiles(display_name,username,avatar_path)').in('conversation_id',ids);if(!r.error)allMembers=r.data||[]}
+ for(const c of convs){
+  const cm=allMembers.filter(x=>x.conversation_id===c.id);
+  const ph=c.photo_path?await lvSignedMedia(c.photo_path):'';
+  if(c.kind==='direct'){
+   const other=cm.find(x=>x.user_id!==user.id);if(!other)continue;
+   const name=other.profiles?.display_name||other.profiles?.username||'Пользователь';
+   const row=[name,'#2563eb,#1d4ed8','', '',0];row.convId=c.id;row.userId=other.user_id;row.photo=other.profiles?.avatar_path?lvDbCore.storage.from('avatars').getPublicUrl(other.profiles.avatar_path).data.publicUrl:'';
+   P.push(row);continue;
+  }
+  const name=c.title||'Без названия';
+  const row=[name,'#2563eb,#1d4ed8',c.description||'', '',0];row.convId=c.id;row.photo=ph;row.link=c.invite_code?'lovable.app/+'+c.invite_code:(c.username?'@'+c.username:'');
+  if(c.kind==='channel'){row.ch=1;row.owner=c.memberRole==='owner'||c.memberRole==='admin'?1:0;row.isCommunityChannel=1;row.subs=cm.length;row.isPub=!!c.is_public;row.desc=c.description||'';row.noCopy=!!c.settings?.noCopy;row.joinReq=!!c.settings?.joinReq;row.allowWrite=!!c.settings?.allowWrite}
+  else{
+   row.grp=1;row.lvg=c.id;row.owner=c.memberRole==='owner'?1:0;
+   const g={id:c.id,name,photo:ph,desc:c.description||'',type:c.is_public?'Публичная':'Частная',links:1,link:row.link,history:c.settings?.history||'Скрыта',topics:!!c.settings?.topics,reactions:c.settings?.reactions||'Все реакции',welcome:false,perms:14,autoDel:c.settings?.autoDel||'Нет',members:cm.map(x=>({n:x.profiles?.display_name||x.profiles?.username||'Участник',owner:x.role==='owner',admin:x.role==='admin',userId:x.user_id,st:'был(а) недавно'})),msgs:[],banner:false,convId:c.id};
+   LV_GROUPS[c.id]=g;
+   const recent=await lvLoadMessages(c.id);g.msgs=recent.map(x=>({t:x.t,tm:x.tm,id:x.id,o:x.o}));
+  }
+  P.push(row);
+ }
+ const {data:contacts,error:contactError}=await lvDbCore.from('user_contacts').select('contact_user_id,display_name,profiles(display_name,username,avatar_path)').eq('user_id',user.id);
+ if(!contactError)for(const x of contacts||[]){
+  if(P.some(p=>p.userId===x.contact_user_id))continue;
+  const name=x.display_name||x.profiles?.display_name||x.profiles?.username||'Пользователь';
+  const row=[name,'#2563eb,#1d4ed8','Контакт','',0];row.c=1;row.userId=x.contact_user_id;row.photo=x.profiles?.avatar_path?lvDbCore.storage.from('avatars').getPublicUrl(x.profiles.avatar_path).data.publicUrl:'';
+  P.push(row);
+ }
+ const sorted=await Promise.all(P.map(async p=>{if(p.convId){const {data}=await lvDbCore.from('messages').select('body,created_at').eq('conversation_id',p.convId).is('deleted_at',null).order('created_at',{ascending:false}).limit(1);if(data?.[0]){p[2]=data[0].body||'Вложение';p[3]=new Date(data[0].created_at).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}}return p}));
+ sorted.sort((a,b)=>{const da=a[3]||'',db=b[3]||'';return db.localeCompare(da)});
+ P.splice(0,P.length,...sorted);
+ show(cur);
+}
+window.lvCreateDirect=async(userId)=>{
+ const {data,error}=await lvDbCore.rpc('create_or_get_direct_conversation',{p_other_user:userId});
+ if(error){lvToast('Не удалось открыть диалог: '+error.message);return null}
+ await lvHydrateAccount(await lvDbCore.auth.getUser().then(x=>x.data.user),await lvDbCore.from('profiles').select('*').eq('id',me.id).single().then(x=>x.data));
+ return data;
+};
+window.lvSendMessage=lvSendMessage;
+window.lvLoadMessages=lvLoadMessages;
+window.lvUploadConversationFile=lvUploadConversationFile;
+window.lvUploadAvatar=lvUploadAvatar;
+
 const chats={},RP=['Ахаха, понял','Давай, я за','Окей, скину позже','Класс!','Расскажешь подробнее?','Звучит отлично'];
 const WP=[['#3da9e6','#9fdcff','#1f7fb8'],['#7fd0ff','#2b8fcf','#bfe8ff'],['#1f7fb8','#5ac0f2','#e6f6ff'],['#2b6f9a','#8fd2f7','#3da9e6']];let wpi=0;
 const CT_THEMES=[
@@ -2405,7 +2516,7 @@ function forwardSheet(msg,fromName){
  document.body.appendChild(ov);
 }
 const isGrpChat=p=>!!(p&&!p.ch&&(p.grp||p.lvg||/чат|команда/i.test(p[0]||'')));
-function chatSheet(p){const n0=p[0],isG=isGrpChat(p);
+async function chatSheet(p){const n0=p[0],isG=isGrpChat(p);if(p.convId){chats[n0]=await lvLoadMessages(p.convId)}
  const m=chats[n0]||(chats[n0]=isG?[{t:p[2]||'Группа создана.',o:0,tm:p[3]||hm()}]:[{t:p[2],o:0,tm:p[3]},{t:'Что нового?',o:0,tm:p[3]},{t:'Тестирую новую стеклянную панель',o:1,tm:p[3],q:{n:n0,t:'Что нового?'}},{t:'Выглядит супер!',o:0,tm:p[3],rx:1}]);
  if(!p.ch&&!isG&&!m.some(x=>x.gift)&&typeof NFT_ITEMS!=='undefined'&&NFT_ITEMS.length){const g0=NFT_ITEMS[n0.length%NFT_ITEMS.length];m.push({gift:{id:g0.id,n:g0.n,num:g0.num,r:g0.r,p:g0.p,glow:g0.glow,acc:g0.acc,img:g0.img,date:'сегодня в '+(p[3]||'15:42')},o:0,tm:p[3]||'15:42'})}
  let reply=null,lp,lx=0,ly=0,lt=0,li=-1;
@@ -2455,8 +2566,8 @@ function chatSheet(p){const n0=p[0],isG=isGrpChat(p);
   if(keepTop!=null)sc.scrollTop=keepTop;else sc.scrollTo({top:1e6,behavior:drawn&&fresh!=null?'smooth':'auto'});drawn=1};
  const upd=()=>ab.classList.toggle('has',!!ti.value.trim());
  const fire=()=>{ab.classList.remove('fire');void ab.offsetWidth;ab.classList.add('fire');for(let i=0;i<5;i++){const e=document.createElement('i');e.className='lg pt';e.style.setProperty('--dx',(Math.random()*100-80)+'px');e.style.setProperty('--dy',-(40+Math.random()*90)+'px');e.style.animationDelay=i*45+'ms';ab.appendChild(e);setTimeout(()=>e.remove(),1200)}};
- const send=()=>{const t=ti.value.trim();if(!t)return;if(p.ch&&!p.owner)return;m.push({t,o:p.ch&&p.owner?0:1,tm:hm(),q:p.ch?null:reply});reply=null;rp.hidden=true;ti.value='';ti.style.height='auto';fire();setTimeout(upd,650);navigator.vibrate&&navigator.vibrate(8);
-  if(p.ch&&p.owner){draw(false,m.length-1);p[2]=t;p[3]=hm();if(window.lvPublishPost)window.lvPublishPost(t);return}
+ const send=()=>{const t=ti.value.trim();if(!t)return;if(p.ch&&!p.owner)return;if(p.convId){const saved=await lvSendMessage(p.convId,t,null,null,reply&&reply.id||null);if(!saved)return;m.push({...saved,q:reply});reply=null;rp.hidden=true;ti.value='';ti.style.height='auto';fire();draw(false,m.length-1);p[2]=t;p[3]=hm();return}m.push({t,o:p.ch&&p.owner?0:1,tm:hm(),q:p.ch?null:reply});reply=null;rp.hidden=true;ti.value='';ti.style.height='auto';fire();setTimeout(upd,650);navigator.vibrate&&navigator.vibrate(8);
+  if(p.ch&&p.owner&&!p.convId){draw(false,m.length-1);p[2]=t;p[3]=hm();if(window.lvPublishPost)window.lvPublishPost(t);return}
   if(isG){draw(false,m.length-1);p[2]=t;p[3]=hm();return}
   draw(true,m.length-1);st.textContent='печатает…';
   setTimeout(()=>{m.push({t:RP[Math.random()*RP.length|0],o:0,tm:hm()});st.textContent='в сети';draw(false,m.length-1)},1300)};
@@ -2464,7 +2575,7 @@ function chatSheet(p){const n0=p[0],isG=isGrpChat(p);
  ti.oninput=()=>{ti.style.height='auto';ti.style.height=Math.min(ti.scrollHeight,110)+'px';upd()};
  const fc=document.createElement('input');fc.type='file';fc.accept='image/*';fc.hidden=true;s.appendChild(fc);
  s.querySelector('#at').onclick=()=>fc.click();
- fc.onchange=()=>{const f=fc.files[0];if(!f)return;m.push({img:URL.createObjectURL(f),o:1,tm:hm()});draw(false,m.length-1);fc.value=''};
+ fc.onchange=async()=>{const f=fc.files[0];if(!f)return;if(p.convId){const path=await lvUploadConversationFile(f,p.convId);if(path){const saved=await lvSendMessage(p.convId,'',path,f.type);if(saved){m.push(saved);draw(false,m.length-1)}}}else{m.push({img:URL.createObjectURL(f),o:1,tm:hm()});draw(false,m.length-1)}fc.value=''};
  const menu=(items,anchor,right)=>{const ov=document.createElement('div');ov.className='ov';const mn=document.createElement('div');mn.className='menu';
   items.forEach(([ic,tx,fn,c])=>{const d=document.createElement('div');if(c)d.className=c;d.innerHTML=`<span>${ic}</span>${tx}`;d.onclick=()=>{ov.remove();fn()};mn.appendChild(d)});
   ov.appendChild(mn);ov.onclick=e=>{if(e.target===ov)ov.remove()};s.appendChild(ov);
@@ -3445,9 +3556,9 @@ user(){const i=$a('#aun'),ch=$a('#ach'),b=$a('#abt'),av=$a('#aav');let ok=false,
  i.value=sug();av.textContent=i.value[0].toUpperCase();check();
  const go1=async()=>{if(busy)return;if(!ok){shake(i.parentNode);buzz(30);return}
   busy=true;b.classList.add('busy');i.blur();const {data:{user},error:userError}=await window.lvDb.auth.getUser();if(userError||!user){busy=false;b.classList.remove('busy');err('Сессия входа потеряна. Войдите ещё раз');return}
-  const displayName=(pend.first+' '+(pend.last||'')).trim();const {data:profile,error}=await window.lvDb.from('profiles').update({username:i.value,display_name:displayName,updated_at:new Date().toISOString()}).eq('id',user.id).select('id,username,display_name,about,serial_number').single();
+  const displayName=(pend.first+' '+(pend.last||'')).trim();const {data:profile,error}=await window.lvDb.from('profiles').update({username:i.value,display_name:displayName,updated_at:new Date().toISOString()}).eq('id',user.id).select('id,username,display_name,about,serial_number,avatar_path').single();
   if(error){busy=false;b.classList.remove('busy');say('bad',error.code==='23505'?'Этот username уже занят':error.message);return}
-  const a={id:user.id,first:pend.first,last:pend.last,user:profile.username,bio:profile.about||'',num:profile.serial_number||1};apply(email,a);busy=false;go('done')};
+  const a={id:user.id,first:pend.first,last:pend.last,user:profile.username,bio:profile.about||'',num:profile.serial_number||1,photo:profile.avatar_path?window.lvDb.storage.from('avatars').getPublicUrl(profile.avatar_path).data.publicUrl:null};apply(email,a);busy=false;await lvHydrateAccount(user,profile);go('done')};
  b.onclick=go1;i.onkeydown=e=>{if(e.key=='Enter')go1()};setTimeout(()=>i.focus(),700)},
 done(){$a('#adn').textContent=nm();buzz([15,50,25]);
  const N=me.num||1,e=$a('#asn'),t0=performance.now(),d=Math.min(900,300+N*40);
@@ -3496,7 +3607,7 @@ document.addEventListener('click',e=>{const it=e.target.closest('.sheet .it');if
  Object.assign(me,{first:'',last:'',bio:'',user:'',email:'',num:0,photo:null});ST.mail='';cur=2;show(2);open()});
 
 /* --- старт: Supabase Auth --- */
-(async()=>{const {data}=await window.lvDb.auth.getSession();const user=data?.session?.user;if(user){const {data:p}=await window.lvDb.from('profiles').select('id,username,display_name,about,serial_number,avatar_path').eq('id',user.id).maybeSingle();if(p&&p.username){const parts=(p.display_name||'Пользователь').split(' ');apply(user.email||'',{id:user.id,first:parts.shift()||'Пользователь',last:parts.join(' '),user:p.username,bio:p.about||'',num:p.serial_number||1});syncDockAv();show(cur)}else{email=user.email||'';pend={first:'',last:''};syncDockAv();show(cur);open();go('name')}}else{syncDockAv();show(cur);open()}})();
+(async()=>{const {data}=await window.lvDb.auth.getSession();const user=data?.session?.user;if(user){const {data:p}=await window.lvDb.from('profiles').select('id,username,display_name,about,serial_number,avatar_path').eq('id',user.id).maybeSingle();if(p&&p.username){await lvHydrateAccount(user,p);syncDockAv();show(cur)}else{email=user.email||'';pend={first:'',last:''};syncDockAv();show(cur);open();go('name')}}else{syncDockAv();show(cur);open()}})();
 })();
 </script>
 <script>
@@ -4594,15 +4705,18 @@ function openCreateGroupSheet(){
     members:[{n:meName,owner:true,st:'в сети'}],msgs:[],banner:true
    };
    if(!g.link)g.link=lvUniqueInvite();
-   LV_GROUPS[id]=g;
+   const savedConv=me.id?await lvCreateConversation('group',name,'',{autoDel:opts[adIdx],history:g.history,reactions:g.reactions,type:g.type},photo,{invite_code:(g.link.split('+')[1]||null),is_public:false}):null;
+   if(me.id&&!savedConv)return;
+   if(savedConv){g.id=savedConv.id;g.convId=savedConv.id;g.photo=savedConv.photoPath?await lvSignedMedia(savedConv.photoPath):'';}
+   LV_GROUPS[g.id]=g;
    const now=new Date(),hm=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
-   const row=[name,'#2563eb,#1d4ed8','Вы создали группу',hm,0];row.lvg=id;row.owner=1;row.link=g.link;
+   const row=[name,'#2563eb,#1d4ed8','Вы создали группу',hm,0];row.lvg=g.id;row.convId=g.convId;row.grp=1;row.owner=1;row.link=g.link;row.photo=g.photo;
    if(typeof P!=='undefined'&&Array.isArray(P))P.unshift(row);
    if(typeof chats!=='undefined')chats[name]=[];
    navigator.vibrate&&navigator.vibrate(12);
    close();
    if(typeof show==='function')show(2);
-   setTimeout(()=>openGroupChat(id),80);
+   setTimeout(()=>openGroupChat(g.id),80);
   };
   setTimeout(()=>nameIn.focus(),220);
  };
@@ -4699,10 +4813,10 @@ function openGroupChat(id){
   if(addGo)addGo.onclick=()=>openAddMembersSheet(g,render);
   if(addX)addX.onclick=()=>{g.banner=false;render()};
   const inp=ov.querySelector('#gcIn'),sendBtn=ov.querySelector('#gcSend');
-  const send=()=>{
+  const send=async()=>{
    const v=inp.value.trim();if(!v)return;
    const now=new Date(),hm=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
-   g.msgs.push({t:v,tm:hm});
+   if(g.convId){const saved=await lvSendMessage(g.convId,v);if(!saved)return;g.msgs.push({t:v,tm:hm,id:saved.id})}else g.msgs.push({t:v,tm:hm});
    navigator.vibrate&&navigator.vibrate(6);
    render();
    const sc=ov.querySelector('#gcMsgs');if(sc)sc.scrollTop=sc.scrollHeight;
@@ -5094,6 +5208,9 @@ function openChannelTypeStep(data,ov,onBack){
   ov.querySelector('#ctDone').onclick=()=>{
    const now=new Date(),hm=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
    const entry=[data.name,'#2563eb,#1d4ed8',data.desc||'Канал создан',hm,0];
+   const savedChannel=me.id?await lvCreateConversation('channel',data.name,data.desc||'',{noCopy,joinReq,allowWrite:false},data.photo,{username:isPub?(slug||'channel'):null,invite_code:isPub?null:invCode,is_public:isPub}):null;
+   if(me.id&&!savedChannel){return}
+   if(savedChannel){entry.convId=savedChannel.id;entry.photo=savedChannel.photoPath?await lvSignedMedia(savedChannel.photoPath):'';entry.isCommunityChannel=1;entry.grp=0;entry.isPub=isPub;entry.owner=1;entry.allowWrite=false;entry.subs=1;}
    entry.ch=1;entry.owner=1;entry.v=0;entry.subs=1;entry.desc=(data.desc||'').trim();entry.noCopy=noCopy;entry.joinReq=joinReq;
    entry.link=isPub?'@'+(slug||'channel'):`lovable.app/+${invCode}`;
    if(typeof P!=='undefined'&&Array.isArray(P))P.unshift(entry);
