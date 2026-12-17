@@ -3509,14 +3509,6 @@ function userFrom(m){let u=m.split('@')[0].toLowerCase().replace(/[^a-z0-9_]/g,'
 function fit(){if(!el)return;const v=window.visualViewport;if(v){el.style.height=v.height+'px';el.style.top=v.offsetTop+'px'}}
 if(window.visualViewport){visualViewport.addEventListener('resize',fit);visualViewport.addEventListener('scroll',fit)}
 
-/* --- push-уведомление с кодом (демо: письмо реально не отправляется) --- */
-function banner(c){clearTimeout(banT);document.querySelectorAll('.au-ban').forEach(b=>b.remove());
- const b=document.createElement('div');b.className='au-ban';
- b.innerHTML='<div class="ic"><i class="lg"></i></div><div style="flex:1;min-width:0"><div style="margin:0"><b>Lovable</b> <small>· сейчас</small></div><div>Ваш код подтверждения: <b>'+c.slice(0,3)+' '+c.slice(3)+'</b></div><div class="dm">Демо-режим: настоящее письмо не отправляется</div></div>';
- document.body.appendChild(b);requestAnimationFrame(()=>requestAnimationFrame(()=>b.classList.add('show')));buzz([12,40,12]);
- const hide=()=>{b.classList.remove('show');setTimeout(()=>b.remove(),650)};b.onclick=hide;banT=setTimeout(hide,12000)}
-async function sendCode(){tries=0;const {error}=await window.lvDb.auth.signInWithOtp({email,options:{shouldCreateUser:true,emailRedirectTo:location.origin+location.pathname}});if(error)err('Не удалось отправить ссылку: '+error.message)}
-
 /* --- шаги --- */
 const STEPS={
 mail:()=>`<div class="au-step"><div class="au-logo"><i class="lg"></i></div>
@@ -3528,13 +3520,6 @@ mail:()=>`<div class="au-step"><div class="au-logo"><i class="lg"></i></div>
 <button class="au-btn au-a" id="abt"><span>Войти</span><u></u></button>
 <button class="au-link au-a" id="areg">Создать аккаунт</button>
 <button class="au-link au-a" id="aforgot">Забыли пароль?</button></div>`,
-code:()=>`<div class="au-step"><div class="au-env"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3.5"/><path d="M4 8l8 6 8-6"/></svg></div>
-<h2 class="au-t2 au-a">Проверьте почту</h2>
-<p class="au-s au-a">Мы отправили ссылку для входа на<br><b id="aml"></b></p>
-<div class="au-otp au-a" style="display:flex;align-items:center;justify-content:center;padding:18px;text-align:center">Откройте письмо и нажмите кнопку «Войти в Lovable». После подтверждения страница откроется автоматически.</div>
-<div class="au-err" id="aer"></div>
-<button class="au-link au-a" id="ars" disabled></button>
-<button class="au-link au-a" id="abk">Изменить почту</button></div>`,
 name:()=>`<div class="au-step"><div class="au-ava" id="aav">?</div>
 <h2 class="au-t2 au-a">Создаём аккаунт</h2>
 <p class="au-s au-a">Как вас зовут? Это имя увидят ваши собеседники.</p>
@@ -3565,11 +3550,7 @@ mail(){const i=$a('#aem'),pw=$a('#aps'),b=$a('#abt'),reg=$a('#areg'),forgot=$a('
  };
  b.onclick=()=>run('signin');reg.onclick=()=>run('signup');forgot.onclick=async()=>{const v=i.value.trim().toLowerCase();if(!RE.test(v)){err('Сначала укажите почту',i.parentNode);return}forgot.disabled=true;const r=await window.lvDb.auth.resetPasswordForEmail(v,{redirectTo:location.origin+location.pathname});forgot.disabled=false;err(r.error?'Не удалось отправить ссылку: '+r.error.message:'Ссылка для установки нового пароля отправлена на '+v,forgot)};
  i.oninput=pw.oninput=()=>err('');pw.onkeydown=e=>{if(e.key==='Enter')run('signin')};setTimeout(()=>i.focus(),500)},
-code(){$a('#aml').textContent=email;const rs=$a('#ars');let left=30;
- const tick=()=>{clearInterval(tmr);left=30;const u=()=>{if(left>0){rs.disabled=true;rs.textContent='Отправить письмо ещё раз через '+left+' с'}else{rs.disabled=false;rs.textContent='Отправить письмо ещё раз';clearInterval(tmr)}};u();tmr=setInterval(()=>{left--;u()},1000)};tick();
- rs.onclick=async()=>{rs.disabled=true;await sendCode();tick()};
- $a('#abk').onclick=()=>{clearInterval(tmr);go('mail')};
-},name(){const n1=$a('#an1'),n2=$a('#an2'),av=$a('#aav'),b=$a('#abt');
+name(){const n1=$a('#an1'),n2=$a('#an2'),av=$a('#aav'),b=$a('#abt');
  const upd=()=>{const s=((n1.value.trim()[0]||'')+(n2.value.trim()[0]||'')).toUpperCase()||'?';if(av.textContent!==s){av.textContent=s;pop(av)}};
  n1.oninput=()=>{err('');upd()};n2.oninput=upd;
  const go1=async()=>{if(busy)return;const f=n1.value.trim();if(!f){err('Укажите имя',n1.parentNode);return}
