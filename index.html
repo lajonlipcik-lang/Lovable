@@ -2366,6 +2366,21 @@ async function lvCreateConversation(kind,title,description='',settings={},photoD
  }
  return {id:c.id,photoPath};
 }
+let lvRealtimeChannel=null;
+async function lvStartRealtime(user){
+ if(lvRealtimeChannel){try{await lvDbCore.removeChannel(lvRealtimeChannel)}catch(_){}}
+ lvRealtimeChannel=lvDbCore.channel('lovable-messages-'+user.id).on('postgres_changes',{event:'INSERT',schema:'public',table:'messages'},async payload=>{
+  const x=payload.new;if(!x||x.sender_id===me.id)return;
+  const row=P.find(p=>p.convId===x.conversation_id);if(!row)return;
+  const msg={id:x.id,t:x.body||'',img:x.media_path?await lvSignedMedia(x.media_path):'',o:false,tm:new Date(x.created_at).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}),mediaPath:x.media_path,mediaType:x.media_type};
+  chats[row[0]]=chats[row[0]]||[];if(!chats[row[0]].some(m=>m.id===msg.id))chats[row[0]].push(msg);
+  row[2]=msg.t||'Вложение';row[3]=msg.tm;
+  const group=LV_GROUPS[x.conversation_id];if(group&&!group.msgs.some(m=>m.id===msg.id))group.msgs.push({t:msg.t,tm:msg.tm,id:msg.id,o:false});
+  if(window.lvActiveChatRender&&document.querySelector('.sheet.chat')?.dataset.convId===x.conversation_id)window.lvActiveChatRender();
+  const gc=document.querySelector('.grp-ov .grp-chat-scr');if(gc&&group){const box=gc.querySelector('#gcMsgs');if(box){const d=document.createElement('div');d.className='b mi grp-msg';d.textContent=msg.t||'Вложение';const tm=document.createElement('span');tm.className='mt';tm.textContent=msg.tm;d.appendChild(tm);box.appendChild(d);box.scrollTop=box.scrollHeight}}
+  if(typeof showFwToast==='function'&&!document.querySelector('.sheet.chat')&&!gc)showFwToast('Новое сообщение: '+row[0]);
+ }).subscribe();
+}
 async function lvHydrateAccount(user,profile){
  if(!user||!profile)return;
  const full=profile.display_name||'Пользователь',parts=full.split(' ');
@@ -2411,6 +2426,7 @@ async function lvHydrateAccount(user,profile){
  const sorted=await Promise.all(P.map(async p=>{if(p.convId){const {data}=await lvDbCore.from('messages').select('body,created_at').eq('conversation_id',p.convId).is('deleted_at',null).order('created_at',{ascending:false}).limit(1);if(data?.[0]){p[2]=data[0].body||'Вложение';p[3]=new Date(data[0].created_at).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}}return p}));
  sorted.sort((a,b)=>{const da=a[3]||'',db=b[3]||'';return db.localeCompare(da)});
  P.splice(0,P.length,...sorted);
+ await lvStartRealtime(user);
  show(cur);
 }
 window.lvCreateDirect=async(userId)=>{
@@ -2522,7 +2538,7 @@ async function chatSheet(p){const n0=p[0],isG=isGrpChat(p);if(p.convId){chats[n0
  let reply=null,lp,lx=0,ly=0,lt=0,li=-1;
  const gObj=(p.lvg&&typeof LV_GROUPS!=='undefined')?LV_GROUPS[p.lvg]:null;const isOwnCh=!!(p.ch&&p.owner),canWrite=p.ch?(isOwnCh||!!p.allowWrite):((gObj?gObj.allowWrite!==false:p.allowWrite!==false)||!!p.owner);const rxMode=(gObj&&gObj.reactions)||p.reactions||'Все реакции';const noCopyOn=!!(p.ch&&p.noCopy&&!p.owner);const chTitle=p.ch?(escH(n0)+VB):escH(n0);const chSub=p.ch?lvSubsText(p.subs||1):(isG?(canWrite?'группа':'только админы'):'в сети');
  const s=sheet(`<div class="wall"><div class="wall-img"></div><i></i><i></i><i></i></div><div class="sc"><div class="msgs" id="msgs"></div></div><div class="ch"><button class="gb pill" data-a="back">${SV.back}<span>${p[4]||''}</span></button><div class="gb tpill"><b>${chTitle}</b><span id="st">${chSub}</span></div><div class="av2 pr${p.ch?' chav':''}" style="overflow:hidden">${p.photo?`<img src="${p.photo}" alt="" style="width:100%;height:100%;object-fit:cover;display:block;border-radius:50%">`:(p.ch&&!isOwnCh?'<i class="lg"></i>':ini(n0))}</div></div><div class="inw${canWrite?'':' chnl'}"><button class="chbar" id="chb"></button><div class="rp" id="rp" hidden></div><div class="inp"><button class="gb rb" id="at"><svg viewBox="0 0 20 20" style="width:22px;height:22px"><path d="M15.5 9.5l-5.6 5.6a3.4 3.4 0 01-4.8-4.8l6-6a2.3 2.3 0 013.3 3.2l-6 6a1.1 1.1 0 01-1.6-1.6l5.4-5.4"/></svg></button><div class="box"><textarea rows="1" id="ti" placeholder="${!canWrite?(p.ch?'Писать может владелец':'Писать могут только админы'):(isOwnCh?'Пост в канал':'Сообщение')}"></textarea></div><button class="gb rb" id="ab"><svg class="mic" viewBox="0 0 20 20"><rect x="7" y="2" width="6" height="10" rx="3"/><path d="M4 9.5a6 6 0 0012 0M10 15.5V18"/></svg><i class="lg lgb"></i></button></div></div>`);
- s.classList.add('chat');if(noCopyOn)s.classList.add('no-copy');if(p.ch)chInit(s,p);
+ s.classList.add('chat');if(p.convId)s.dataset.convId=p.convId;if(noCopyOn)s.classList.add('no-copy');if(p.ch)chInit(s,p);
  const paint=custom=>{if(custom){['w1','w2','w3'].forEach((k,i)=>s.style.setProperty('--'+k,WP[wpi][i]))}else{['w1','w2','w3'].forEach(k=>s.style.removeProperty('--'+k));applyChatTheme()}};paint(false);
  const box=s.querySelector('#msgs'),sc=s.querySelector('.sc'),ti=s.querySelector('#ti'),st=s.querySelector('#st'),rp=s.querySelector('#rp'),ab=s.querySelector('#ab');
  let drawn=0;const draw=(typing,fresh)=>{const keepTop=drawn&&fresh==null&&!typing?sc.scrollTop:null;box.innerHTML='';m.forEach((x,i)=>{
@@ -2564,6 +2580,7 @@ async function chatSheet(p){const n0=p[0],isG=isGrpChat(p);if(p.convId){chats[n0
    box.appendChild(d)});
   if(typing){const d=document.createElement('div');d.className='b mi dots pop';d.innerHTML='<i></i><i></i><i></i>';box.appendChild(d)}
   if(keepTop!=null)sc.scrollTop=keepTop;else sc.scrollTo({top:1e6,behavior:drawn&&fresh!=null?'smooth':'auto'});drawn=1};
+ if(p.convId)window.lvActiveChatRender=()=>draw();
  const upd=()=>ab.classList.toggle('has',!!ti.value.trim());
  const fire=()=>{ab.classList.remove('fire');void ab.offsetWidth;ab.classList.add('fire');for(let i=0;i<5;i++){const e=document.createElement('i');e.className='lg pt';e.style.setProperty('--dx',(Math.random()*100-80)+'px');e.style.setProperty('--dy',-(40+Math.random()*90)+'px');e.style.animationDelay=i*45+'ms';ab.appendChild(e);setTimeout(()=>e.remove(),1200)}};
  const send=async()=>{const t=ti.value.trim();if(!t)return;if(p.ch&&!p.owner)return;if(p.convId){const saved=await lvSendMessage(p.convId,t,null,null,reply&&reply.id||null);if(!saved)return;m.push({...saved,q:reply});reply=null;rp.hidden=true;ti.value='';ti.style.height='auto';fire();draw(false,m.length-1);p[2]=t;p[3]=hm();return}m.push({t,o:p.ch&&p.owner?0:1,tm:hm(),q:p.ch?null:reply});reply=null;rp.hidden=true;ti.value='';ti.style.height='auto';fire();setTimeout(upd,650);navigator.vibrate&&navigator.vibrate(8);
@@ -4755,8 +4772,8 @@ function openAddMembersSheet(g,onDone){
    const n=b.dataset.n;if(sel.has(n))sel.delete(n);else sel.add(n);
    navigator.vibrate&&navigator.vibrate(5);render();
   });
-  ov.querySelector('#amGo').onclick=()=>{
-   sel.forEach(n=>g.members.push({n,owner:false,st:'был(а) недавно'}));
+  ov.querySelector('#amGo').onclick=async()=>{
+   for(const n of sel){const contact=P.find(p=>p[0]===n&&p.userId);if(g.convId&&contact){const {error}=await lvDbCore.from('conversation_members').upsert({conversation_id:g.convId,user_id:contact.userId,role:'member'},{onConflict:'conversation_id,user_id'});if(error){lvToast('Не удалось добавить '+n+': '+error.message);continue}}g.members.push({n,owner:false,st:'был(а) недавно',userId:contact?.userId||null})}
    if(sel.size){
     g.banner=false;
     if(typeof showFwToast==='function')showFwToast(`Добавлено: ${sel.size}`);
