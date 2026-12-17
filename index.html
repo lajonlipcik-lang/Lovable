@@ -5087,7 +5087,7 @@ function lvUniqueInvite(){
  return url;
 }
 async function lvJoinByLink(raw){
- const clean=String(raw||'').trim().replace(/^https?:\\/\\//i,'').toLowerCase();
+ const clean=String(raw||'').trim().replace(/^https?:\/\//i,'').toLowerCase();
  if(!clean.includes('lovable.app/+'))return false;
  const targetG=Object.entries(LV_GROUPS).find(([,x])=>x&&x.link&&String(x.link).toLowerCase()===clean);
  if(targetG){openGroupChat(targetG[0]);return true}
