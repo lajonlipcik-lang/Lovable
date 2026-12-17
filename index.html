@@ -2312,7 +2312,7 @@ function glassSheet(){
  })();
 }
 const fi=document.createElement('input');fi.type='file';fi.accept='image/*';fi.hidden=true;document.body.appendChild(fi);
-fi.onchange=()=>{const f=fi.files[0];if(!f)return;me.photo=URL.createObjectURL(f);document.querySelectorAll('.ava').forEach(a=>{a.style.backgroundImage=`url(${me.photo})`;a.textContent=''});syncDockAv()};
+fi.onchange=async()=>{const f=fi.files[0];if(!f)return;if(window.lvUploadAvatar){const url=await window.lvUploadAvatar(f);if(url)me.photo=url}else me.photo=URL.createObjectURL(f);document.querySelectorAll('.ava').forEach(a=>{a.style.backgroundImage=`url(${me.photo})`;a.textContent=''});syncDockAv()};
 const chats={},RP=['Ахаха, понял','Давай, я за','Окей, скину позже','Класс!','Расскажешь подробнее?','Звучит отлично'];
 const WP=[['#3da9e6','#9fdcff','#1f7fb8'],['#7fd0ff','#2b8fcf','#bfe8ff'],['#1f7fb8','#5ac0f2','#e6f6ff'],['#2b6f9a','#8fd2f7','#3da9e6']];let wpi=0;
 const CT_THEMES=[
@@ -3368,7 +3368,7 @@ function banner(c){clearTimeout(banT);document.querySelectorAll('.au-ban').forEa
  b.innerHTML='<div class="ic"><i class="lg"></i></div><div style="flex:1;min-width:0"><div style="margin:0"><b>Lovable</b> <small>· сейчас</small></div><div>Ваш код подтверждения: <b>'+c.slice(0,3)+' '+c.slice(3)+'</b></div><div class="dm">Демо-режим: настоящее письмо не отправляется</div></div>';
  document.body.appendChild(b);requestAnimationFrame(()=>requestAnimationFrame(()=>b.classList.add('show')));buzz([12,40,12]);
  const hide=()=>{b.classList.remove('show');setTimeout(()=>b.remove(),650)};b.onclick=hide;banT=setTimeout(hide,12000)}
-function sendCode(){code=String(100000+Math.floor(Math.random()*900000));tries=0;banner(code)}
+async function sendCode(){tries=0;const {error}=await window.lvDb.auth.signInWithOtp({email,options:{shouldCreateUser:true}});if(error)err('Не удалось отправить код: '+error.message)}
 
 /* --- шаги --- */
 const STEPS={
@@ -3422,7 +3422,7 @@ code(){$a('#aml').textContent=email;const inp=$a('#aci'),bx=[...$a('#aot').child
   const {data:profile,error:profileError}=await window.lvDb.from('profiles').select('id,username,display_name,about,serial_number,avatar_path').eq('id',data.user.id).maybeSingle();
   if(profileError){err('Не удалось загрузить профиль: '+profileError.message);busy=false;inp.disabled=false;return}
   if(profile&&profile.username){const parts=(profile.display_name||'Пользователь').split(' ');apply(email,{id:data.user.id,first:parts.shift()||'Пользователь',last:parts.join(' '),user:profile.username,bio:profile.about||'',num:profile.serial_number||1});busy=false;go('done')}else{busy=false;go('name')}};
- rs.onclick=()=>{sendCode();err('');clr();inp.focus();tick();bx.forEach((s,i)=>setTimeout(()=>pop(s),i*40))};
+ rs.onclick=async()=>{err('');clr();inp.focus();tick();await sendCode();bx.forEach((s,i)=>setTimeout(()=>pop(s),i*40))};
  $a('#abk').onclick=()=>{clearInterval(tmr);go('mail')};
  $a('#aot').onclick=()=>inp.focus();setTimeout(()=>inp.focus(),650)},
 name(){const n1=$a('#an1'),n2=$a('#an2'),av=$a('#aav'),b=$a('#abt');
