@@ -3542,12 +3542,20 @@ const INIT={
 mail(){const i=$a('#aem'),pw=$a('#aps'),b=$a('#abt'),reg=$a('#areg'),forgot=$a('#aforgot');i.value=ls.get(LKEY)||'';
  const credentials=()=>{const v=i.value.trim().toLowerCase(),p=pw.value;if(!RE.test(v)){err(v?'Проверьте адрес почты':'Введите адрес электронной почты',i.parentNode);return null}if(!p||p.length<8){err('Пароль должен содержать не менее 8 символов',pw.parentNode);return null}return {email:v,password:p}};
  const run=async mode=>{if(busy)return;const c=credentials();if(!c)return;busy=true;email=c.email;i.blur();pw.blur();b.classList.add('busy');reg.disabled=true;forgot.disabled=true;
-  const r=mode==='signup'?await window.lvDb.auth.signUp({email:c.email,password:c.password,options:{emailRedirectTo:location.origin+location.pathname}}):await window.lvDb.auth.signInWithPassword(c);
-  busy=false;b.classList.remove('busy');reg.disabled=false;forgot.disabled=false;
-  if(r.error){err(mode==='signup'?'Не удалось создать аккаунт: '+r.error.message:'Не удалось войти: '+r.error.message,b);return}
-  ls.set(LKEY,c.email);
-  if(mode==='signup'&&!r.data.session){err('Аккаунт создан. Подтвердите адрес по ссылке в письме, затем войдите с этим паролем.',b);return}
-  if(r.data.session){const {data:p}=await window.lvDb.from('profiles').select('id,username,display_name,about,serial_number,avatar_path').eq('id',r.data.user.id).maybeSingle();if(p&&p.username){await lvHydrateAccount(r.data.user,p);finish()}else{const parts=(p?.display_name||'').split(' ');pend={first:parts.shift()||'',last:parts.join(' ')};go('name')}}
+  try{
+   const authResult=await withTimeout(mode==='signup'?window.lvDb.auth.signUp({email:c.email,password:c.password,options:{emailRedirectTo:location.origin+location.pathname}}):window.lvDb.auth.signInWithPassword(c),15000,'Вход в аккаунт');
+   if(authResult.error)throw authResult.error;
+   ls.set(LKEY,c.email);
+   if(mode==='signup'&&!authResult.data.session){err('Аккаунт создан, но Supabase ожидает подтверждение почты. Войдите после подтверждения.',b);return}
+   if(!authResult.data.session||!authResult.data.user)throw new Error('Supabase не вернул активную сессию. Проверьте пароль и подтверждение почты.');
+   const {data:p,error:profileError}=await withTimeout(window.lvDb.from('profiles').select('id,username,display_name,about,serial_number,avatar_path').eq('id',authResult.data.user.id).maybeSingle(),12000,'Загрузка профиля');
+   if(profileError)throw profileError;
+   if(p&&p.username){
+    try{await withTimeout(lvHydrateAccount(authResult.data.user,p),18000,'Загрузка чатов')}catch(hydrateError){console.error('Lovable account hydration failed:',hydrateError);if(typeof lvToast==='function')lvToast('Вы вошли, но список чатов не загрузился: '+(hydrateError?.message||'ошибка сети'))}
+    finish();
+   }else{const parts=(p?.display_name||'').split(' ');pend={first:parts.shift()||'',last:parts.join(' ')};go('name')}
+  }catch(e){console.error('Lovable sign-in failed:',e);err((mode==='signup'?'Не удалось создать аккаунт: ':'Не удалось войти: ')+(e?.message||'Неизвестная ошибка'),b)}
+  finally{busy=false;b.classList.remove('busy');reg.disabled=false;forgot.disabled=false}
  };
  b.onclick=()=>run('signin');reg.onclick=()=>run('signup');forgot.onclick=async()=>{const v=i.value.trim().toLowerCase();if(!RE.test(v)){err('Сначала укажите почту',i.parentNode);return}forgot.disabled=true;const r=await window.lvDb.auth.resetPasswordForEmail(v,{redirectTo:location.origin+location.pathname});forgot.disabled=false;err(r.error?'Не удалось отправить ссылку: '+r.error.message:'Ссылка для установки нового пароля отправлена на '+v,forgot)};
  i.oninput=pw.oninput=()=>err('');pw.onkeydown=e=>{if(e.key==='Enter')run('signin')};setTimeout(()=>i.focus(),500)},
@@ -5348,7 +5356,7 @@ function openChannelTypeStep(data,ov,onBack){
    await setOwner(session);
    if(session&&session.user){
     const r=await db.from('profiles').select('id,username,display_name,about,serial_number,avatar_path').eq('id',session.user.id).maybeSingle();
-    if(r.data&&r.data.username){await lvHydrateAccount(session.user,r.data)}else if(r.data&&!document.getElementById('auth'))window.lvOpenProfileSetup(session.user,r.data)
+    if(r.data&&r.data.username){if(!document.getElementById('auth')){try{await lvHydrateAccount(session.user,r.data)}catch(e){console.warn('Background profile hydration failed:',e)}}}else if(r.data&&!document.getElementById('auth'))window.lvOpenProfileSetup(session.user,r.data)
    }else{ownerUser=null;CH.owner=false}
   },0);
  });
