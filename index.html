@@ -4637,17 +4637,22 @@ function openQuickContactSheet(){
  ov.querySelector('#qcBk').onclick=close;
  const nameIn=ov.querySelector('#qcName'),go=ov.querySelector('#qcGo');
  nameIn.oninput=()=>go.classList.toggle('ready',!!nameIn.value.trim());
- go.onclick=()=>{
-  const n=nameIn.value.trim();if(!n){nameIn.focus();return}
-  const u=(ov.querySelector('#qcUn').value||'').replace(/^@/,'').trim()||n.toLowerCase().replace(/[^a-zа-я0-9]+/gi,'_');
-  const now=new Date(),hm=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
-  const entry=[n,'#2563eb,#1d4ed8','Новый контакт',hm,0];entry.c=1;
-  if(typeof P!=='undefined'&&Array.isArray(P))P.unshift(entry);
-  if(typeof UN!=='undefined')UN[n]=u;
-  if(typeof chats!=='undefined')chats[n]=[];
-  navigator.vibrate&&navigator.vibrate(10);
-  close();if(typeof show==='function')show(2);
-  if(typeof showFwToast==='function')showFwToast('Контакт добавлен: '+n);
+ go.onclick=async()=>{
+  const n=nameIn.value.trim(),u=(ov.querySelector('#qcUn').value||'').replace(/^@/,'').trim().toLowerCase();
+  if(!n){nameIn.focus();return}
+  if(!u){if(typeof showFwToast==='function')showFwToast('Укажите username существующего пользователя');return}
+  if(!/^[a-z][a-z0-9_]{3,23}$/.test(u)){if(typeof showFwToast==='function')showFwToast('Проверьте username');return}
+  go.disabled=true;go.textContent='Поиск…';
+  const {data:found,error}=await lvDbCore.from('profiles').select('id,display_name,username').eq('username',u).maybeSingle();
+  if(error||!found){go.disabled=false;go.textContent='Готово';if(typeof showFwToast==='function')showFwToast(error?'Ошибка поиска: '+error.message:'Пользователь @'+u+' не найден');return}
+  if(found.id===me.id){go.disabled=false;go.textContent='Готово';if(typeof showFwToast==='function')showFwToast('Это ваш аккаунт');return}
+  const {error:ce}=await lvDbCore.from('user_contacts').upsert({user_id:me.id,contact_user_id:found.id,display_name:n},{onConflict:'user_id,contact_user_id'});
+  if(ce){go.disabled=false;go.textContent='Готово';if(typeof showFwToast==='function')showFwToast('Не удалось сохранить контакт: '+ce.message);return}
+  const convId=await window.lvCreateDirect(found.id);
+  if(!convId){go.disabled=false;go.textContent='Готово';return}
+  const row=P.find(x=>x.convId===convId);navigator.vibrate&&navigator.vibrate(10);
+  close();show(2);if(row)chatSheet(row);
+  if(typeof showFwToast==='function')showFwToast('Контакт добавлен: '+(found.display_name||found.username));
  };
  document.body.appendChild(ov);
  setTimeout(()=>nameIn.focus(),220);
@@ -4694,7 +4699,7 @@ function openCreateGroupSheet(){
    const f=e.target.files&&e.target.files[0];if(!f)return;
    const r=new FileReader();r.onload=()=>{photo=r.result;const v=nameIn.value;draw();const ni=ov.querySelector('#cgName');if(ni){ni.value=v;ov.querySelector('#cgGo').classList.toggle('ready',!!v.trim())}};r.readAsDataURL(f);
   };
-  go.onclick=()=>{
+  go.onclick=async()=>{
    const name=nameIn.value.trim();
    if(!name){nameIn.focus();return}
    const meName=(typeof nm==='function'?nm():'Вы')||'Вы';
@@ -5205,7 +5210,7 @@ function openChannelTypeStep(data,ov,onBack){
   ov.querySelector('#ctJoinSw').onclick=()=>{joinReq=!joinReq;navigator.vibrate&&navigator.vibrate(5);render2()};
   ov.querySelector('#ctCopySw').onclick=()=>{noCopy=!noCopy;navigator.vibrate&&navigator.vibrate(5);render2()};
 
-  ov.querySelector('#ctDone').onclick=()=>{
+  ov.querySelector('#ctDone').onclick=async()=>{
    const now=new Date(),hm=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
    const entry=[data.name,'#2563eb,#1d4ed8',data.desc||'Канал создан',hm,0];
    const savedChannel=me.id?await lvCreateConversation('channel',data.name,data.desc||'',{noCopy,joinReq,allowWrite:false},data.photo,{username:isPub?(slug||'channel'):null,invite_code:isPub?null:invCode,is_public:isPub}):null;
