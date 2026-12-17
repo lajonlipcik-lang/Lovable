@@ -2070,7 +2070,7 @@ const av=(p)=>{const ph=(p&&p.photo)||(p&&p.lvg&&typeof LV_GROUPS!=='undefined'&
 const VB='<svg class="vb" viewBox="0 0 24 24"><circle cx="12" cy="12" r="12" fill="#0a7aff"/><path d="M7.6 12.3l3 3 5.8-6.1" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const lvSubsText=n=>{n=Math.max(1,Number(n)||1);const m100=n%100,m10=n%10;const w=(m100>=11&&m100<=14)?'подписчиков':(m10===1?'подписчик':(m10>=2&&m10<=4?'подписчика':'подписчиков'));return n.toString().replace(/\B(?=(\d{3})+(?!\d))/g,' ')+' '+w};
 const CH=['Lovable','#3da9e6,#1d4fb8','Обновление: новый Маркет, Люмы и чистый дизайн','сегодня',1];CH.ch=1;CH.v=1;CH.subs=12480;
-const chRow=()=>`<div class="row"><div class="av chav"><i class="lg"></i></div><div class="t"><div class="n">Lovable${VB}</div><div class="m">${CH[2]}</div></div><div style="text-align:right"><div class="tm">${CH[3]}</div>${CH[4]?`<div class="cnt" style="margin-top:4px;display:inline-block">${CH[4]}</div>`:''}</div></div>`;
+const chRow=()=>`<div class="row"><div class="av chav"><i class="lg"></i></div><div class="t"><div class="n">${CH[0]}${VB}</div><div class="m">${CH[2]}</div></div><div style="text-align:right"><div class="tm">${CH[3]}</div>${CH[4]?`<div class="cnt" style="margin-top:4px;display:inline-block">${CH[4]}</div>`:''}</div></div>`;
 const S=[
  ()=>{const cs=P.filter(p=>!p.ch&&!isGrpChat(p));return `<h1>Контакты</h1><p class="sub">${cs.length} человек</p>`+cs.map(p=>`<div class="row">${av(p)}<div class="t"><div class="n">${p[0]}</div><div class="m">в сети недавно</div></div></div>`).join('')},
  ()=>nftView(),
@@ -2407,7 +2407,7 @@ function chatSheet(p){const n0=p[0],isG=isGrpChat(p);
  const m=chats[n0]||(chats[n0]=isG?[{t:p[2]||'Группа создана.',o:0,tm:p[3]||hm()}]:[{t:p[2],o:0,tm:p[3]},{t:'Что нового?',o:0,tm:p[3]},{t:'Тестирую новую стеклянную панель',o:1,tm:p[3],q:{n:n0,t:'Что нового?'}},{t:'Выглядит супер!',o:0,tm:p[3],rx:1}]);
  if(!p.ch&&!isG&&!m.some(x=>x.gift)&&typeof NFT_ITEMS!=='undefined'&&NFT_ITEMS.length){const g0=NFT_ITEMS[n0.length%NFT_ITEMS.length];m.push({gift:{id:g0.id,n:g0.n,num:g0.num,r:g0.r,p:g0.p,glow:g0.glow,acc:g0.acc,img:g0.img,date:'сегодня в '+(p[3]||'15:42')},o:0,tm:p[3]||'15:42'})}
  let reply=null,lp,lx=0,ly=0,lt=0,li=-1;
- const gObj=(p.lvg&&typeof LV_GROUPS!=='undefined')?LV_GROUPS[p.lvg]:null;const isOwnCh=!!(p.ch&&p.owner),canWrite=p.ch?(isOwnCh||!!p.allowWrite):((gObj?gObj.allowWrite!==false:p.allowWrite!==false)||!!p.owner);const rxMode=(gObj&&gObj.reactions)||p.reactions||'Все реакции';const noCopyOn=!!(p.ch&&p.noCopy&&!p.owner);const chTitle=p.ch?(isOwnCh?escH(n0)+(p.v?VB:''):'Lovable'+VB):escH(n0);const chSub=p.ch?lvSubsText(p.subs||1):(isG?(canWrite?'группа':'только админы'):'в сети');
+ const gObj=(p.lvg&&typeof LV_GROUPS!=='undefined')?LV_GROUPS[p.lvg]:null;const isOwnCh=!!(p.ch&&p.owner),canWrite=p.ch?(isOwnCh||!!p.allowWrite):((gObj?gObj.allowWrite!==false:p.allowWrite!==false)||!!p.owner);const rxMode=(gObj&&gObj.reactions)||p.reactions||'Все реакции';const noCopyOn=!!(p.ch&&p.noCopy&&!p.owner);const chTitle=p.ch?(escH(n0)+VB):escH(n0);const chSub=p.ch?lvSubsText(p.subs||1):(isG?(canWrite?'группа':'только админы'):'в сети');
  const s=sheet(`<div class="wall"><div class="wall-img"></div><i></i><i></i><i></i></div><div class="sc"><div class="msgs" id="msgs"></div></div><div class="ch"><button class="gb pill" data-a="back">${SV.back}<span>${p[4]||''}</span></button><div class="gb tpill"><b>${chTitle}</b><span id="st">${chSub}</span></div><div class="av2 pr${p.ch?' chav':''}" style="overflow:hidden">${p.photo?`<img src="${p.photo}" alt="" style="width:100%;height:100%;object-fit:cover;display:block;border-radius:50%">`:(p.ch&&!isOwnCh?'<i class="lg"></i>':ini(n0))}</div></div><div class="inw${canWrite?'':' chnl'}"><button class="chbar" id="chb"></button><div class="rp" id="rp" hidden></div><div class="inp"><button class="gb rb" id="at"><svg viewBox="0 0 20 20" style="width:22px;height:22px"><path d="M15.5 9.5l-5.6 5.6a3.4 3.4 0 01-4.8-4.8l6-6a2.3 2.3 0 013.3 3.2l-6 6a1.1 1.1 0 01-1.6-1.6l5.4-5.4"/></svg></button><div class="box"><textarea rows="1" id="ti" placeholder="${!canWrite?(p.ch?'Писать может владелец':'Писать могут только админы'):(isOwnCh?'Пост в канал':'Сообщение')}"></textarea></div><button class="gb rb" id="ab"><svg class="mic" viewBox="0 0 20 20"><rect x="7" y="2" width="6" height="10" rx="3"/><path d="M4 9.5a6 6 0 0012 0M10 15.5V18"/></svg><i class="lg lgb"></i></button></div></div>`);
  s.classList.add('chat');if(noCopyOn)s.classList.add('no-copy');if(p.ch)chInit(s,p);
  const paint=custom=>{if(custom){['w1','w2','w3'].forEach((k,i)=>s.style.setProperty('--'+k,WP[wpi][i]))}else{['w1','w2','w3'].forEach(k=>s.style.removeProperty('--'+k));applyChatTheme()}};paint(false);
@@ -3108,7 +3108,7 @@ function openChannelSettings(p,onSave){
   ov.querySelector('#csSave').onclick=()=>{
    syncDraft();
    const oldN=p[0];
-   if(draft.name&&draft.name!==oldN){p[0]=draft.name;if(typeof chats!=='undefined'&&chats[oldN]){chats[draft.name]=chats[oldN];delete chats[oldN]}}
+   if(draft.name&&draft.name!==oldN){p[0]=draft.name;if(typeof chats!=='undefined'&&chats[oldN]){chats[draft.name]=chats[oldN];if(oldN!=='Lovable')delete chats[oldN]}}
    p.photo=draft.photo;p.desc=draft.desc;p.link=draft.link;
    p.isPub=draft.isPub;p.noCopy=draft.noCopy;p.joinReq=draft.joinReq;p.allowWrite=draft.allowWrite;p.reactions=draft.reactions;
    navigator.vibrate&&navigator.vibrate(10);
@@ -5184,6 +5184,11 @@ function openChannelTypeStep(data,ov,onBack){
  let ownerUser=null,loaded=false,loading=null,rt=null;
  const toast=t=>{if(typeof showFwToast==='function')showFwToast(t);else console.info('[Lovable]',t)};
  const mapPost=x=>({id:x.id,t:(x.title?x.title+'\n\n':'')+(x.body||''),img:x.media_url||'',o:0,tm:new Date(x.published_at||x.created_at).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})});
+ async function loadSettings(){
+  const {data,error}=await db.from('channel_settings').select('channel_title,channel_username,channel_description').eq('id',true).maybeSingle();
+  if(error){console.warn('Lovable channel settings:',error.message);return}
+  if(data){CH[0]=data.channel_title||'Lovable';CH[2]=data.channel_description||CH[2];CH.link=data.channel_username||'@lovable'}
+ }
  async function loadPosts(){
   if(loading)return loading;
   loading=(async()=>{
@@ -5198,7 +5203,9 @@ function openChannelTypeStep(data,ov,onBack){
   ownerUser=session&&session.user&&String(session.user.email||'').toLowerCase()===OWNER_EMAIL?session.user:null;
   CH.owner=!!ownerUser;
   if(loaded)loaded=false;
+  await loadSettings();
   await loadPosts();
+  if(typeof show==='function'&&typeof cur!=='undefined'&&cur===2&&!document.querySelector('.sheet'))show(2);
  }
  async function ready(){
   const {data,error}=await db.auth.getSession();
@@ -5235,6 +5242,7 @@ function openChannelTypeStep(data,ov,onBack){
   if(!ownerUser)return false;
   const {error}=await db.from('channel_settings').update({channel_title:draft.name,channel_username:draft.link,channel_description:draft.desc,updated_at:new Date().toISOString(),updated_by:ownerUser.id}).eq('id',true);
   if(error){toast('Не удалось сохранить настройки: '+error.message);return false}
+  CH[0]=draft.name||'Lovable';CH[2]=draft.desc||CH[2];CH.link=draft.link||'@lovable';
   await db.from('audit_log').insert({actor:ownerUser.id,action:'update_channel_settings',details:{title:draft.name}});
   return true;
  };
@@ -5262,9 +5270,10 @@ function openChannelTypeStep(data,ov,onBack){
  };
  const originalChatSheet=chatSheet;
  chatSheet=async function(p){
-  if(p&&p.ch&&p[0]==='Lovable'){
+  if(p&&p.ch){
    await readyPromise;
    await loadPosts();
+   chats[p[0]]=chats.Lovable;
    p.owner=!!ownerUser;
    if(ownerUser)CH.owner=true;
   }
