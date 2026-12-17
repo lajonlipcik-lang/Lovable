@@ -2541,7 +2541,7 @@ function forwardSheet(msg,fromName){
  document.body.appendChild(ov);
 }
 const isGrpChat=p=>!!(p&&!p.ch&&(p.grp||p.lvg||/чат|команда/i.test(p[0]||'')));
-async function chatSheet(p){const n0=p[0],isG=isGrpChat(p);if(p.convId){chats[n0]=await lvLoadMessages(p.convId)}
+async function chatSheet(p){if(p.userId&&!p.convId){const cid=await window.lvCreateDirect(p.userId);if(cid)p=P.find(x=>x.convId===cid)||p}const n0=p[0],isG=isGrpChat(p);if(p.convId){chats[n0]=await lvLoadMessages(p.convId)}
  const m=chats[n0]||(chats[n0]=isG?[{t:p[2]||'Группа создана.',o:0,tm:p[3]||hm()}]:[{t:p[2],o:0,tm:p[3]},{t:'Что нового?',o:0,tm:p[3]},{t:'Тестирую новую стеклянную панель',o:1,tm:p[3],q:{n:n0,t:'Что нового?'}},{t:'Выглядит супер!',o:0,tm:p[3],rx:1}]);
  if(!p.ch&&!isG&&!m.some(x=>x.gift)&&typeof NFT_ITEMS!=='undefined'&&NFT_ITEMS.length){const g0=NFT_ITEMS[n0.length%NFT_ITEMS.length];m.push({gift:{id:g0.id,n:g0.n,num:g0.num,r:g0.r,p:g0.p,glow:g0.glow,acc:g0.acc,img:g0.img,date:'сегодня в '+(p[3]||'15:42')},o:0,tm:p[3]||'15:42'})}
  let reply=null,lp,lx=0,ly=0,lt=0,li=-1;
@@ -5351,8 +5351,9 @@ function openChannelTypeStep(data,ov,onBack){
   await applyOwner(session);
   if(session?.user){
    const {data:p}=await db.from('profiles').select('id,username,display_name,about,serial_number,avatar_path').eq('id',session.user.id).maybeSingle();
-   if(p?.username&&typeof lvHydrateAccount==='function')await lvHydrateAccount(session.user,p);
-  }
+   if(p?.username&&typeof lvHydrateAccount==='function')await lvHydrateAccount(session.user,p);else if(p&&!document.getElementById('auth')){email=session.user.email||'';pend={first:(p.display_name||'').split(' ')[0]||'',last:(p.display_name||'').split(' ').slice(1).join(' ')};open();go('name')}
+  }else{ownerUser=null;CH.owner=false;}
+ }
  },0)});
  const originalChatSheet=chatSheet;
  chatSheet=async function(p){
@@ -5395,7 +5396,7 @@ function openChannelTypeStep(data,ov,onBack){
   document.body.appendChild(ov);const close=()=>ov.remove();ov.querySelector('#lvAuthX').onclick=close;ov.addEventListener('click',e=>{if(e.target===ov)close()});
   ov.querySelector('#lvAuthSend').onclick=async()=>{const b=ov.querySelector('#lvAuthSend'),msg=ov.querySelector('#lvAuthMsg');b.disabled=true;b.textContent='Отправляем…';const {error}=await db.auth.signInWithOtp({email:OWNER,options:{shouldCreateUser:true,emailRedirectTo:location.origin+location.pathname}});b.disabled=false;b.textContent='Отправить ссылку для входа';msg.textContent=error?'Ошибка: '+error.message:'Письмо отправлено. Откройте его, подтвердите вход и вернитесь в приложение.'};
  };
- window.lvOwnerSignOut=async()=>{await db.auth.signOut();ownerUser=null;CH.owner=false;toast('Сессия владельца завершена')};
+ window.lvOwnerSignOut=async()=>{await db.auth.signOut();ownerUser=null;CH.owner=false;toast('Вы вышли из аккаунта')};
  postSub=db.channel('lovable-official-channel').on('postgres_changes',{event:'*',schema:'public',table:'channel_posts'},payload=>{
   const x=payload.new||payload.old;if(!x?.id)return;const arr=chats.Lovable||(chats.Lovable=[]);
   if(payload.eventType==='INSERT'&&x.status==='published'&&!arr.some(m=>m.id===x.id)){arr.push(mapPost(x));const active=document.querySelector('.sheet.chat');if(active?.classList.contains('is-ch')){const d=document.createElement('div');d.className='b mi';d.dataset.postId=x.id;const item=mapPost(x);if(item.img){const im=document.createElement('img');im.src=item.img;d.appendChild(im)}if(item.t){const t=document.createElement('div');t.textContent=item.t;d.appendChild(t)}const tm=document.createElement('span');tm.className='mt';tm.textContent=item.tm;d.appendChild(tm);active.querySelector('#msgs')?.appendChild(d);active.querySelector('.sc')?.scrollTo({top:1e6,behavior:'smooth'})}}
