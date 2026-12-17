@@ -2315,7 +2315,14 @@ const fi=document.createElement('input');fi.type='file';fi.accept='image/*';fi.h
 fi.onchange=async()=>{const f=fi.files[0];if(!f)return;if(window.lvUploadAvatar){const url=await window.lvUploadAvatar(f);if(url)me.photo=url}else me.photo=URL.createObjectURL(f);document.querySelectorAll('.ava').forEach(a=>{a.style.backgroundImage=`url(${me.photo})`;a.textContent=''});syncDockAv()};
 
 const lvDbCore=window.lvDb;
-lvDbCore.auth.onAuthStateChange((event,session)=>{if(event==='USER_UPDATED'&&session?.user?.email){me.email=session.user.email;ST.mail=session.user.email;ls.set(LKEY,session.user.email)}});window.lvDbCore=lvDbCore;
+lvDbCore.auth.onAuthStateChange((event,session)=>{
+ if(event==='USER_UPDATED'&&session?.user?.email){me.email=session.user.email;ST.mail=session.user.email;ls.set(LKEY,session.user.email)}
+ if(event==='PASSWORD_RECOVERY'&&!document.getElementById('lvPasswordRecovery')){
+  const ov=document.createElement('div');ov.id='lvPasswordRecovery';ov.className='grp-ov';
+  ov.innerHTML='<div class="grp-scr grp-edit-scr" style="max-width:460px;margin:auto"><div class="grp-top"><span></span><b>Новый пароль</b><span></span></div><div class="grp-body"><div class="grp-card-in" style="padding:18px"><p style="color:#9299a5;font-size:13px;line-height:1.45">Придумайте новый пароль для входа в Lovable.</p><input class="grp-in" id="lvNewPass" type="password" autocomplete="new-password" minlength="8" placeholder="Новый пароль" style="width:100%;margin-bottom:10px"><input class="grp-in" id="lvNewPass2" type="password" autocomplete="new-password" minlength="8" placeholder="Повторите пароль" style="width:100%;margin-bottom:14px"><button class="btn" id="lvSetPass" style="width:100%">Сохранить пароль</button><div id="lvPassMsg" style="font-size:13px;color:#9aa4b2;margin-top:12px"></div></div></div></div>';
+  document.body.appendChild(ov);ov.querySelector('#lvSetPass').onclick=async()=>{const p=ov.querySelector('#lvNewPass').value,p2=ov.querySelector('#lvNewPass2').value,msg=ov.querySelector('#lvPassMsg'),btn=ov.querySelector('#lvSetPass');if(p.length<8){msg.textContent='Минимум 8 символов';return}if(p!==p2){msg.textContent='Пароли не совпадают';return}btn.disabled=true;const r=await lvDbCore.auth.updateUser({password:p});btn.disabled=false;msg.textContent=r.error?'Не удалось сохранить: '+r.error.message:'Пароль обновлён. Теперь входите по почте и паролю.';if(!r.error)setTimeout(()=>ov.remove(),900)};
+ }
+});window.lvDbCore=lvDbCore;
 const lvToast=t=>{if(typeof showFwToast==='function')showFwToast(t);else console.warn('[Lovable]',t)};
 const lvFileExt=f=>({ 'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/avif':'avif','video/mp4':'mp4','video/quicktime':'mov','audio/mpeg':'mp3','audio/mp4':'m4a','application/pdf':'pdf' }[f.type]||'bin');
 const lvDataFile=async(v,name='image.jpg')=>{if(!v||!String(v).startsWith('data:'))return null;const r=await fetch(v);const b=await r.blob();return new File([b],name,{type:b.type||'image/jpeg'})};
