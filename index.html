@@ -2072,7 +2072,7 @@ const av=(p)=>{const ph=(p&&p.photo)||(p&&p.lvg&&typeof LV_GROUPS!=='undefined'&
 const VB='<svg class="vb" viewBox="0 0 24 24"><circle cx="12" cy="12" r="12" fill="#0a7aff"/><path d="M7.6 12.3l3 3 5.8-6.1" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const lvSubsText=n=>{n=Math.max(1,Number(n)||1);const m100=n%100,m10=n%10;const w=(m100>=11&&m100<=14)?'подписчиков':(m10===1?'подписчик':(m10>=2&&m10<=4?'подписчика':'подписчиков'));return n.toString().replace(/\B(?=(\d{3})+(?!\d))/g,' ')+' '+w};
 const CH=['Lovable','#3da9e6,#1d4fb8','Официальный канал Lovable','',0];CH.ch=1;CH.v=1;CH.subs=null;
-const chRow=()=>`<div class="row"><div class="av chav"><i class="lg"></i></div><div class="t"><div class="n">${CH[0]}${VB}</div><div class="m">${CH[2]}</div></div><div style="text-align:right"><div class="tm">${CH[3]}</div>${CH[4]?`<div class="cnt" style="margin-top:4px;display:inline-block">${CH[4]}</div>`:''}</div></div>`;
+const chRow=()=>`<div class="row" data-official-channel="1"><div class="av chav"><i class="lg"></i></div><div class="t"><div class="n">${CH[0]}${VB}</div><div class="m">${CH[2]} · ${CH.subs==null?'…':lvSubsText(CH.subs)}</div></div><div style="text-align:right"><div class="tm">${CH[3]}</div>${CH[4]?`<div class="cnt" style="margin-top:4px;display:inline-block">${CH[4]}</div>`:''}</div></div>`;
 const S=[
  ()=>{const cs=P.filter(p=>!p.ch&&!isGrpChat(p));return `<h1>Контакты</h1><p class="sub">${cs.length} человек</p>`+cs.map(p=>`<div class="row">${av(p)}<div class="t"><div class="n">${p[0]}</div><div class="m">в сети недавно</div></div></div>`).join('')},
  ()=>nftView(),
@@ -3155,11 +3155,12 @@ chats.Lovable=[];
 if(typeof UN!=='undefined')UN.Lovable='lovable';
 function chInit(s,p){s.classList.add('is-ch');const nm=(p&&p[0])?String(p[0]):'Lovable';s.style.setProperty('--ch-title',JSON.stringify(nm));const b=s.querySelector('#chb');if(b){b.textContent=muteText();b.onclick=()=>{chMuted=!chMuted;b.textContent=muteText();anim(b,[{transform:'scale(.95)'},{transform:'scale(1)'}],220)}}}
 function chProfile(s,p,m){const b=s.querySelectorAll('.cap button'),label=(i,t)=>b[i].querySelector('span').textContent=t;
- const syncChHdr=()=>{const mb=s.querySelector('.mini b'),h2=s.querySelector('h2'),avEl=s.querySelector('.hero .ava');if(mb)mb.innerHTML=escH(p[0])+(p.v?VB:'');if(h2)h2.innerHTML=escH(p[0])+(p.v?VB:'');if(avEl){avEl.style.overflow='hidden';avEl.innerHTML=p.photo?`<img src="${p.photo}" alt="" style="width:100%;height:100%;object-fit:cover;display:block;border-radius:50%">`:escH(ini(p[0]||'К'))}if(typeof show==='function')show(cur)};
+ const syncChHdr=()=>{const mb=s.querySelector('.mini b'),h2=s.querySelector('h2'),avEl=s.querySelector('.hero .ava');if(mb)mb.innerHTML=escH(p[0])+(p.v?VB:'');if(h2)h2.innerHTML=escH(p[0])+(p.v?VB:'');if(avEl){avEl.style.overflow='hidden';avEl.innerHTML=p.photo?`<img src="${p.photo}" alt="" style="width:100%;height:100%;object-fit:cover;display:block;border-radius:50%">`:'<i class="lg"></i>'}if(typeof show==='function')show(cur)};
  const paint=()=>{label(0,chMuted?'выкл.':'звук');b[0].querySelector('svg').innerHTML=chMuted?I.belloff:I.bell;label(2,chSub?'отписаться':'подписка')};paint();
+ if(window.lvChannelState)window.lvChannelState().then(v=>{chSub=!!v.subscribed;p.subs=v.count;paint();const st=s.querySelector('.mini span');if(st)st.textContent=lvSubsText(v.count);const h=s.querySelector('.stt');if(h)h.textContent=lvSubsText(v.count)});
  b[0].onclick=()=>{chMuted=!chMuted;paint();const c=document.getElementById('chb');if(c)c.textContent=muteText()};
  b[1].onclick=()=>srchMsg(m);
- b[2].onclick=()=>{chSub=!chSub;paint()};
+ b[2].onclick=async()=>{if(!window.lvChannelToggle)return;const v=await window.lvChannelToggle();if(!v)return;chSub=!!v.subscribed;p.subs=v.count;paint();const st=s.querySelector('.mini span');if(st)st.textContent=lvSubsText(v.count);const h=s.querySelector('.stt');if(h)h.textContent=lvSubsText(v.count);const row=document.querySelector('[data-official-channel="1"] .m');if(row)row.textContent=CH[2]+' · '+lvSubsText(v.count)};
  const more=s.querySelector('#mr');
  if(more)more.onclick=e=>{if(e){e.preventDefault();e.stopPropagation();}
   const chLink=p.link||((typeof UN!=='undefined'&&UN[p[0]])?'@'+UN[p[0]]:'@lovable');
@@ -3519,7 +3520,7 @@ mail:()=>`<div class="au-step"><div class="au-logo"><i class="lg"></i></div>
 <div class="au-err" id="aer"></div>
 <button class="au-btn au-a" id="abt"><span>Войти</span><u></u></button>
 <button class="au-link au-a" id="areg">Создать аккаунт</button>
-<button class="au-link au-a" id="aforgot">Забыли пароль?</button></div>`
+<button class="au-link au-a" id="aforgot">Забыли пароль?</button></div>`,
 code:()=>`<div class="au-step"><div class="au-env"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3.5"/><path d="M4 8l8 6 8-6"/></svg></div>
 <h2 class="au-t2 au-a">Проверьте почту</h2>
 <p class="au-s au-a">Мы отправили ссылку для входа на<br><b id="aml"></b></p>
