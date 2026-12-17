@@ -3622,6 +3622,7 @@ document.addEventListener('click',e=>{const it=e.target.closest('.sheet .it');if
  saveMe();ls.del(SKEY);document.querySelectorAll('.sheet').forEach(x=>x.remove());
  Object.assign(me,{first:'',last:'',bio:'',user:'',email:'',num:0,photo:null});ST.mail='';cur=2;show(2);open()});
 
+window.lvOpenProfileSetup=(user,profile)=>{email=user?.email||'';const parts=(profile?.display_name||'').split(' ');pend={first:parts.shift()||'',last:parts.join(' ')};open();go('name')};
 /* --- старт: Supabase Auth --- */
 (async()=>{const {data}=await window.lvDb.auth.getSession();const user=data?.session?.user;if(user){const {data:p}=await window.lvDb.from('profiles').select('id,username,display_name,about,serial_number,avatar_path').eq('id',user.id).maybeSingle();if(p&&p.username){await lvHydrateAccount(user,p);syncDockAv();show(cur)}else{email=user.email||'';pend={first:'',last:''};syncDockAv();show(cur);open();go('name')}}else{syncDockAv();show(cur);open()}})();
 })();
@@ -5350,7 +5351,7 @@ function openChannelTypeStep(data,ov,onBack){
    await setOwner(session);
    if(session&&session.user){
     const r=await db.from('profiles').select('id,username,display_name,about,serial_number,avatar_path').eq('id',session.user.id).maybeSingle();
-    if(r.data&&r.data.username){await lvHydrateAccount(session.user,r.data)}else if(r.data&&!document.getElementById('auth')){email=session.user.email||'';pend={first:(r.data.display_name||'').split(' ')[0]||'',last:(r.data.display_name||'').split(' ').slice(1).join(' ')};open();go('name')}
+    if(r.data&&r.data.username){await lvHydrateAccount(session.user,r.data)}else if(r.data&&!document.getElementById('auth'))window.lvOpenProfileSetup(session.user,r.data)
    }else{ownerUser=null;CH.owner=false}
   },0);
  });
