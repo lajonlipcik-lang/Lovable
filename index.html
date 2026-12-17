@@ -5201,6 +5201,7 @@ function openChannelTypeStep(data,ov,onBack){
   if(loaded)loaded=false;
   await loadSettings();
   await loadPosts();
+  if(session&&session.user)await window.lvRefreshConversations();
   if(typeof show==='function'&&typeof cur!=='undefined'&&cur===2&&!document.querySelector('.sheet'))show(2);
  }
  async function ready(){
@@ -5264,16 +5265,116 @@ function openChannelTypeStep(data,ov,onBack){
   await db.from('audit_log').insert({actor:ownerUser.id,action:'edit_channel_post',target_id:id,details:{body_length:body.length}});
   toast('Публикация изменена');return true;
  };
+
+ let activeChatRealtime=null;
+ async function currentUser(){const {data}=await db.auth.getUser();return data&&data.user}
+ window.lvUploadAvatar=async(file)=>{
+  const user=await currentUser();if(!user)return null;
+  if(!file.type.startsWith('image/')||file.size>5*1024*1024){toast('Фото должно быть изображением до 5 МБ');return null}
+  const ext=(file.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'')||'jpg';
+  const path=user.id+'/'+Date.now()+'.'+ext;
+  const {error}=await db.storage.from('avatars').upload(path,file,{upsert:true,contentType:file.type});
+  if(error){toast('Не удалось сохранить фото: '+error.message);return null}
+  const {data}=db.storage.from('avatars').getPublicUrl(path);
+  const {error:pe}=await db.from('profiles').update({avatar_path:path,updated_at:new Date().toISOString()}).eq('id',user.id);
+  if(pe){toast('Фото загружено, но профиль не обновился: '+pe.message);return null}
+  return data.publicUrl;
+ };
+ window.lvUploadConversationMedia=async(conversationId,file)=>{
+  const user=await currentUser();if(!user||!conversationId)return null;
+  if(file.size>25*1024*1024){toast('Файл больше 25 МБ');return null}
+  const ext=(file.name.split('.').pop()||'bin').toLowerCase().replace(/[^a-z0-9]/g,'')||'bin';
+  const path=conversationId+'/'+user.id+'/'+Date.now()+'.'+ext;
+  const {error}=await db.storage.from('conversation-media').upload(path,file,{upsert:false,contentType:file.type||'application/octet-stream'});
+  if(error){toast('Не удалось загрузить файл: '+error.message);return null}
+  const {data,error:se}=await db.storage.from('conversation-media').createSignedUrl(path,60*60*24*7);
+  if(se){toast('Файл сохранён, но ссылку получить не удалось');return {path,url:null}}
+  return {path,url:data.signedUrl};
+ };
+ window.lvCreateConversation=async({kind,title,description='',isPublic=false,username=null,inviteCode=null,photoPath=null,memberIds=[]})=>{
+  const user=await currentUser();if(!user){toast('Сначала войдите в аккаунт');return null}
+  const {data:conv,error}=await db.from('conversations').insert({kind,title,description,is_public:isPublic,username,invite_code:inviteCode,photo_path:photoPath,created_by:user.id}).select('*').single();
+  if(error){toast('Не удалось создать чат: '+error.message);return null}
+  const members=[{conversation_id:conv.id,user_id:user.id,role:'owner'},...memberIds.filter(id=>id&&id!==user.id).map(id=>({conversation_id:conv.id,user_id:id,role:'member'}))];
+  const {error:me}=await db.from('conversation_members').insert(members);
+  if(me){await db.from('conversations').delete().eq('id',conv.id);toast('Не удалось добавить участников: '+me.message);return null}
+  await window.lvRefreshConversations();
+  return conv;
+ };
+ window.lvCreateDirectConversation=async(otherUserId)=>{
+  const user=await currentUser();if(!user||!otherUserId||otherUserId===user.id)return null;
+  const {data:existing}=await db.from('conversation_members').select('conversation_id').eq('user_id',user.id);
+  if(existing?.length){
+   const ids=existing.map(x=>x.conversation_id);
+   const {data:other}=await db.from('conversation_members').select('conversation_id').eq('user_id',otherUserId).in('conversation_id',ids);
+   if(other?.length){const {data:conv}=await db.from('conversations').select('*').eq('id',other[0].conversation_id).eq('kind','direct').maybeSingle();if(conv)return conv}
+  }
+  const conv=await window.lvCreateConversation({kind:'direct',title:null,memberIds:[otherUserId]});
+  return conv;
+ };
+ window.lvRefreshConversations=async()=>{
+  const user=await currentUser();if(!user)return false;
+  const {data:membership,error}=await db.from('conversation_members').select('conversation_id,role').eq('user_id',user.id);
+  if(error){toast('Не удалось загрузить список чатов: '+error.message);return false}
+  const ids=(membership||[]).map(x=>x.conversation_id);if(!ids.length){P.splice(0,P.length);if(typeof cur!=='undefined'&&cur===2)show(2);return true}
+  const [{data:convs,error:ce},{data:members,error:meErr},{data:messages,error:msgErr}]=await Promise.all([
+   db.from('conversations').select('*').in('id',ids),
+   db.from('conversation_members').select('conversation_id,user_id,role').in('conversation_id',ids),
+   db.from('messages').select('conversation_id,body,created_at,sender_id').in('conversation_id',ids).order('created_at',{ascending:false}).limit(500)
+  ]);
+  if(ce||meErr||msgErr){toast('Ошибка синхронизации чатов: '+(ce||meErr||msgErr).message);return false}
+  const otherIds=[...new Set((members||[]).map(x=>x.user_id).filter(id=>id!==user.id))];
+  const {data:profiles}=otherIds.length?await db.from('profiles').select('id,display_name,username,avatar_path').in('id',otherIds):{data:[]};
+  const byId=new Map((profiles||[]).map(x=>[x.id,x]));
+  const roleById=new Map((membership||[]).map(x=>[x.conversation_id,x.role]));
+  const lastById=new Map();(messages||[]).forEach(m=>{if(!lastById.has(m.conversation_id))lastById.set(m.conversation_id,m)});
+  const rows=(convs||[]).map(c=>{
+   const other=(members||[]).find(x=>x.conversation_id===c.id&&x.user_id!==user.id);
+   const op=other&&byId.get(other.user_id);
+   const title=c.kind==='direct'?(op?.display_name||op?.username||'Пользователь'):(c.title||'Без названия');
+   const last=lastById.get(c.id);
+   const tm=last?new Date(last.created_at).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}):new Date(c.created_at).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
+   const p=[title,'#2563eb,#1d4ed8',last?.body||c.description||'',tm,0];
+   p.id=c.id;p.kind=c.kind;p.grp=c.kind==='group';p.ch=c.kind==='channel';p.owner=['owner','admin','moderator'].includes(roleById.get(c.id));p.allowWrite=p.owner||c.kind!=='channel';p.photo=op?.avatar_path?db.storage.from('avatars').getPublicUrl(op.avatar_path).data.publicUrl:(c.photo_path||'');
+   p.link=c.username?'@'+c.username:(c.invite_code||'');
+   return p;
+  }).sort((a,b)=>String(b[3]).localeCompare(String(a[3])));
+  P.splice(0,P.length,...rows);
+  if(typeof cur!=='undefined'&&cur===2&&!document.querySelector('.sheet'))show(2);
+  return true;
+ };
+ window.lvSendMessage=async(conversationId,message)=>{
+  const user=await currentUser();if(!user)return null;
+  const {data,error}=await db.from('messages').insert({conversation_id:conversationId,sender_id:user.id,body:message.t||'',media_path:message.mediaPath||null,media_type:message.mediaType||null,reply_to:message.replyId||null}).select('*').single();
+  if(error){toast('Сообщение не сохранено: '+error.message);return null}
+  return data;
+ };
+ async function loadChatMessages(p){
+  const user=await currentUser();if(!user||!p?.id)return;
+  const {data,error}=await db.from('messages').select('id,conversation_id,sender_id,body,media_path,media_type,reply_to,created_at,edited_at').eq('conversation_id',p.id).is('deleted_at',null).order('created_at',{ascending:true}).limit(500);
+  if(error){toast('Не удалось загрузить историю: '+error.message);return}
+  const arr=chats[p[0]]||(chats[p[0]]=[]);
+  arr.splice(0,arr.length,...(data||[]).map(x=>({id:x.id,t:x.body,o:x.sender_id===user.id?1:0,tm:new Date(x.created_at).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}),mediaPath:x.media_path})));
+  const box=document.querySelector('.sheet.chat.is-ch .msgs');if(box){
+   box.innerHTML='';
+   arr.forEach(x=>{const d=document.createElement('div');d.className='b '+(x.o?'mo':'mi');if(x.id)d.dataset.messageId=x.id;d.textContent=x.t||'';const tm=document.createElement('span');tm.className='mt';tm.textContent=x.tm+(x.o?' ✓✓':'');d.appendChild(tm);box.appendChild(d)});
+   const sc=box.closest('.sc');if(sc)sc.scrollTop=sc.scrollHeight;
+  }
+  if(activeChatRealtime){db.removeChannel(activeChatRealtime);activeChatRealtime=null}
+  activeChatRealtime=db.channel('chat-'+p.id).on('postgres_changes',{event:'INSERT',schema:'public',table:'messages',filter:'conversation_id=eq.'+p.id},payload=>{
+   const row=payload.new;if(!row||arr.some(x=>x.id===row.id))return;
+   const item={id:row.id,t:row.body,o:row.sender_id===user.id?1:0,tm:new Date(row.created_at).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})};arr.push(item);
+   const b=document.querySelector('.sheet.chat.is-ch .msgs');if(b){const d=document.createElement('div');d.className='b '+(item.o?'mo':'mi');d.dataset.messageId=item.id;d.textContent=item.t;const tm=document.createElement('span');tm.className='mt';tm.textContent=item.tm+(item.o?' ✓✓':'');d.appendChild(tm);b.appendChild(d);const sc=b.closest('.sc');if(sc)sc.scrollTo({top:sc.scrollHeight,behavior:'smooth'})}
+  }).subscribe();
+ }
  const originalChatSheet=chatSheet;
  chatSheet=async function(p){
-  if(p&&p.ch){
-   await readyPromise;
-   await loadPosts();
-   chats[p[0]]=chats.Lovable;
-   p.owner=!!ownerUser;
-   if(ownerUser)CH.owner=true;
+  if(p&&p.ch&&p[0]==='Lovable'){
+   await readyPromise;await loadPosts();chats[p[0]]=chats.Lovable;p.owner=!!ownerUser;if(ownerUser)CH.owner=true;
   }
-  return originalChatSheet(p);
+  const result=originalChatSheet(p);
+  if(p&&p.id&&p[0]!=='Lovable')setTimeout(()=>loadChatMessages(p),50);
+  return result;
  };
  rt=db.channel('lovable-channel-posts').on('postgres_changes',{event:'*',schema:'public',table:'channel_posts'},payload=>{
   const row=payload.new||payload.old;if(!row||!row.id)return;
