@@ -2638,7 +2638,7 @@ async function chatSheet(p){if(p.userId&&!p.convId){const cid=await window.lvCre
  box.addEventListener('pointerup',e=>{clearTimeout(lp);const wasSw=swDid;if(swB)swEnd(true);const b=e.target.closest('.b');if(wasSw||!b||b.classList.contains('dots')||Math.hypot(e.clientX-lx,e.clientY-ly)>8)return;const i=+b.dataset.i,t=performance.now();if(li===i&&t-lt<320){react(i);li=-1}else{li=i;lt=t}});
  box.addEventListener('pointercancel',()=>{clearTimeout(lp);swEnd(false)});box.addEventListener('contextmenu',e=>e.preventDefault());
  draw();
- if(p.convId&&window.lvDbCore){if(window.lvChatRealtime)window.lvDbCore.removeChannel(window.lvChatRealtime);window.lvChatRealtime=window.lvDbCore.channel('lovable-messages-'+p.convId).on('postgres_changes',{event:'INSERT',schema:'public',table:'messages',filter:'conversation_id=eq.'+p.convId},async payload=>{const row=payload.new;if(!row||row.sender_id===me.id||m.some(x=>x.id===row.id))return;const item={id:row.id,t:row.body||'',img:row.media_path?await lvSignedMedia(row.media_path):'',o:false,tm:new Date(row.created_at).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}),mediaPath:row.media_path,mediaType:row.media_type};m.push(item);draw(false,m.length-1)}).subscribe()}
+
 }
 const ST={n:{msg:1,grp:1,snd:1,pre:1,bdg:1},p:{ph:1,seen:0,pic:0,call:1},t:{lock:0,tf:0,fw:1,an:1},lang:0,fs:16,br:20,fav:['Идея: стеклянная панель с каплей','Купить билеты на пятницу']};
 const LN=['Русский','English','Кыргызча','Українська'],OP=['Все','Мои контакты','Никто'];
