@@ -3009,7 +3009,7 @@ function profileSheet(p,m,cb,from){const n0=p[0],un=UN[n0]||'user';
  const isOwnCh=!!(p.ch&&p.owner),isG=isGrpChat(p);
  if(p.lvg&&typeof openGroupProfile==='function'){openGroupProfile(p.lvg,()=>cb&&cb.renamed&&cb.renamed());return}
  const A=p.ch?[[I.bell,'звук'],[I.search,'поиск'],[I.user,'подписка']]:(isG?[[I.bell,'звук'],[I.search,'поиск']]:[[I.phone,'звонок'],[I.video,'видео'],[I.bell,'звук'],[I.search,'поиск']]);
- const s=sheet(`<div class="ph pc"><button class="gb" data-a="back" style="padding:0">${SV.back}</button><div class="mini"><b>${p.ch?(isOwnCh?escH(n0)+(p.v?VB:''):'Lovable'+VB):n0}</b><span>${p.ch?lvSubsText(p.subs||1):(isG?'группа':'был(а) сегодня в 14:48')}</span></div><button class="gb" id="mr" style="padding:0">${IS(I.dots).replace('<svg','<svg style="fill:#fff;stroke:none"')}</button></div><div class="sc pro" style="padding-bottom:40px"><div class="glow"></div><div class="hero" style="padding-top:62px;position:relative"><div class="ring"><div class="ava${p.ch?' chav':''}" style="overflow:hidden">${p.photo?`<img src="${p.photo}" alt="" style="width:100%;height:100%;object-fit:cover;display:block;border-radius:50%">`:(p.ch&&!isOwnCh?'<i class="lg"></i>':ini(n0))}</div></div><h2 style="font-size:28px;margin-top:20px">${p.ch?(isOwnCh?escH(n0)+(p.v?VB:''):'Lovable'+VB):n0}</h2><p class="stt">${p.ch?lvSubsText(p.subs||1):(isG?'группа':'<i class="dotl"></i>был(а) сегодня в 14:48')}</p></div>
+ const s=sheet(`<div class="ph pc"><button class="gb" data-a="back" style="padding:0">${SV.back}</button><div class="mini"><b>${p.ch?(isOwnCh?escH(n0)+(p.v?VB:''):'Lovable'+VB):n0}</b><span>${p.ch?lvSubsText(p.subs??0):(isG?'группа':'был(а) сегодня в 14:48')}</span></div><button class="gb" id="mr" style="padding:0">${IS(I.dots).replace('<svg','<svg style="fill:#fff;stroke:none"')}</button></div><div class="sc pro" style="padding-bottom:40px"><div class="glow"></div><div class="hero" style="padding-top:62px;position:relative"><div class="ring"><div class="ava${p.ch?' chav':''}" style="overflow:hidden">${p.photo?`<img src="${p.photo}" alt="" style="width:100%;height:100%;object-fit:cover;display:block;border-radius:50%">`:(p.ch&&!isOwnCh?'<i class="lg"></i>':ini(n0))}</div></div><h2 style="font-size:28px;margin-top:20px">${p.ch?(isOwnCh?escH(n0)+(p.v?VB:''):'Lovable'+VB):n0}</h2><p class="stt">${p.ch?lvSubsText(p.subs||1):(isG?'группа':'<i class="dotl"></i>был(а) сегодня в 14:48')}</p></div>
 <div class="cap">${A.map(a=>`<button>${IS(a[0])}<span>${a[1]}</span></button>`).join('')}</div>
 <div class="uc" id="phc" style="display:none"><div><small>почта</small><div id="pht">${escH(p.email)}</div></div></div>
 <div class="uc" id="un" style="margin-top:16px"><div><small>имя пользователя</small><div class="bl" id="unt">@${un}</div></div><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.800"/><rect x="14" y="3" width="7" height="7" rx="1.800"/><rect x="3" y="14" width="7" height="7" rx="1.800"/><path d="M14 14h3v3h-3zM19 17v4M14 20h3"/></svg></div>
@@ -3101,7 +3101,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-a]')
  if(a=='myprof')myProfileSheet();else if(a=='nft')show(1);else if(a=='edit')editSheet();else if(a=='x'||a=='back')closeS(s);
  else if(a=='ok'){me.first=document.getElementById('f1').value.trim()||me.first;me.last=document.getElementById('f2').value.trim();me.bio=document.getElementById('f3').value;if(me.id){const {error}=await lvDbCore.from('profiles').update({display_name:nm(),about:me.bio,updated_at:new Date().toISOString()}).eq('id',me.id);if(error)lvToast('Не удалось сохранить профиль: '+error.message)}syncDockAv();if(s&&s._morph){s._afterClose=()=>{if(cur==3)show(3)};closeS(s)}else{closeS(s);if(cur==3)show(3)}}
  else if(a=='photo')fi.click();else if(a=='glass')glassSheet();else if(a=='about')aboutSheet();else if(a=='send'&&s&&s._send){s._send();s.querySelector('#ti').focus()}});
-view.addEventListener('click',async e=>{if(cur!=0&&cur!=2)return;const r=e.target.closest('.row');if(!r)return;const p=[CH,...P].find(p=>p[0]==r.querySelector('.n').textContent);if(!p)return;if(p.lvg&&typeof openGroupChat==='function'){openGroupChat(p.lvg);return}chatSheet(p)});
+view.addEventListener('click',async e=>{if(cur!=0&&cur!=2)return;const r=e.target.closest('.row');if(!r)return;const title=r.querySelector('.n');const label=title&&(title.firstChild?.textContent||title.textContent).trim();const p=[CH,...P].find(p=>p[0]===label);if(!p)return;if(p.lvg&&typeof openGroupChat==='function'){openGroupChat(p.lvg);return}chatSheet(p)});
 /* ---------- light (edge reflections) ---------- */
 function light(a){if(document.querySelector('.sx'))return;const R=document.documentElement.style;R.setProperty('--hx',(Math.cos(a)*2.4).toFixed(2));R.setProperty('--hy',(Math.sin(a)*2.4).toFixed(2));R.setProperty('--ang',(a*180/Math.PI+90).toFixed(0)+'deg')}
 addEventListener('pointermove',e=>light(Math.atan2(e.clientY-innerHeight*.4,e.clientX-innerWidth/2)));
@@ -3149,7 +3149,7 @@ const setGlass=()=>document.documentElement.classList.toggle('noglass',!ST.glass
 function glassToggle(){return `<div class="grp"><div class="it" data-a="gtg"><div class="tx"><span>Liquid Glass</span><span><i class="sw${ST.glass?' on':''}"></i></span></div></div></div>`}
 PG.gtg=t=>{ST.glass=ST.glass?0:1;try{localStorage.setItem('lv_glass',ST.glass)}catch(e){}setGlass();t.querySelector('.sw').classList.toggle('on',!!ST.glass);const e=document.querySelector('.it[data-a=glass] em');if(e)e.textContent=ST.glass?'Вкл.':'Выкл.'};
 /* Канал Lovable */
-let chMuted=false,chSub=true;
+let chMuted=false,chSub=false;
 const muteText=()=>chMuted?'Включить звук':'Выключить звук';
 chats.Lovable=[];
 if(typeof UN!=='undefined')UN.Lovable='lovable';
@@ -3513,11 +3513,13 @@ async function sendCode(){tries=0;const {error}=await window.lvDb.auth.signInWit
 const STEPS={
 mail:()=>`<div class="au-step"><div class="au-logo"><i class="lg"></i></div>
 <h1 class="au-t au-a"><span>Lovable</span></h1>
-<p class="au-s au-a">Войдите или создайте аккаунт по электронной почте</p>
+<p class="au-s au-a">Вход или регистрация по почте и паролю</p>
 <label class="au-f au-a">${MAIL}<input id="aem" type="email" inputmode="email" autocomplete="email" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="name@example.com"></label>
+<label class="au-f au-a"><span style="font-size:18px">⌑</span><input id="aps" type="password" autocomplete="current-password" placeholder="Пароль" minlength="8"></label>
 <div class="au-err" id="aer"></div>
-<button class="au-btn au-a" id="abt"><span>Продолжить</span><u></u></button>
-<p class="au-h au-a">Мы отправим на почту ссылку для входа. Пароль не нужен.</p></div>`,
+<button class="au-btn au-a" id="abt"><span>Войти</span><u></u></button>
+<button class="au-link au-a" id="areg">Создать аккаунт</button>
+<button class="au-link au-a" id="aforgot">Забыли пароль?</button></div>`
 code:()=>`<div class="au-step"><div class="au-env"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3.5"/><path d="M4 8l8 6 8-6"/></svg></div>
 <h2 class="au-t2 au-a">Проверьте почту</h2>
 <p class="au-s au-a">Мы отправили ссылку для входа на<br><b id="aml"></b></p>
@@ -3543,12 +3545,18 @@ done:()=>`<div class="au-step"><svg class="au-ok" viewBox="0 0 110 110"><circle 
 <div class="au-sn au-a"><span>Ваш серийный номер</span><b>Lovable #<em id="asn" style="font-style:normal">0</em></b><small id="asm"></small></div></div>`};
 
 const INIT={
-mail(){const i=$a('#aem'),b=$a('#abt'),f=i.parentNode;i.value=ls.get(LKEY)||'';
- i.oninput=()=>err('');
- const go1=async()=>{if(busy)return;const v=i.value.trim().toLowerCase();
-  if(!RE.test(v)){err(v?'Проверьте адрес почты — он выглядит неверно':'Введите адрес электронной почты',f);return}
-  busy=true;email=v;i.blur();b.classList.add('busy');const {error}=await window.lvDb.auth.signInWithOtp({email:v,options:{shouldCreateUser:true,emailRedirectTo:location.origin+location.pathname}});busy=false;b.classList.remove('busy');if(error){err('Не удалось отправить код: '+error.message,f);return}ls.set(LKEY,v);go('code')};
- b.onclick=go1;i.onkeydown=e=>{if(e.key=='Enter')go1()};setTimeout(()=>i.focus(),700)},
+mail(){const i=$a('#aem'),pw=$a('#aps'),b=$a('#abt'),reg=$a('#areg'),forgot=$a('#aforgot');i.value=ls.get(LKEY)||'';
+ const credentials=()=>{const v=i.value.trim().toLowerCase(),p=pw.value;if(!RE.test(v)){err(v?'Проверьте адрес почты':'Введите адрес электронной почты',i.parentNode);return null}if(!p||p.length<8){err('Пароль должен содержать не менее 8 символов',pw.parentNode);return null}return {email:v,password:p}};
+ const run=async mode=>{if(busy)return;const c=credentials();if(!c)return;busy=true;email=c.email;i.blur();pw.blur();b.classList.add('busy');reg.disabled=true;forgot.disabled=true;
+  const r=mode==='signup'?await window.lvDb.auth.signUp({email:c.email,password:c.password,options:{emailRedirectTo:location.origin+location.pathname}}):await window.lvDb.auth.signInWithPassword(c);
+  busy=false;b.classList.remove('busy');reg.disabled=false;forgot.disabled=false;
+  if(r.error){err(mode==='signup'?'Не удалось создать аккаунт: '+r.error.message:'Не удалось войти: '+r.error.message,b);return}
+  ls.set(LKEY,c.email);
+  if(mode==='signup'&&!r.data.session){err('Аккаунт создан. Подтвердите адрес по ссылке в письме, затем войдите с этим паролем.',b);return}
+  if(r.data.session){const {data:p}=await window.lvDb.from('profiles').select('id,username,display_name,about,serial_number,avatar_path').eq('id',r.data.user.id).maybeSingle();if(p&&p.username){await lvHydrateAccount(r.data.user,p);finish()}else{const parts=(p?.display_name||'').split(' ');pend={first:parts.shift()||'',last:parts.join(' ')};go('name')}}
+ };
+ b.onclick=()=>run('signin');reg.onclick=()=>run('signup');forgot.onclick=async()=>{const v=i.value.trim().toLowerCase();if(!RE.test(v)){err('Сначала укажите почту',i.parentNode);return}forgot.disabled=true;const r=await window.lvDb.auth.resetPasswordForEmail(v,{redirectTo:location.origin+location.pathname});forgot.disabled=false;err(r.error?'Не удалось отправить ссылку: '+r.error.message:'Ссылка для установки нового пароля отправлена на '+v,forgot)};
+ i.oninput=pw.oninput=()=>err('');pw.onkeydown=e=>{if(e.key==='Enter')run('signin')};setTimeout(()=>i.focus(),500)},
 code(){$a('#aml').textContent=email;const rs=$a('#ars');let left=30;
  const tick=()=>{clearInterval(tmr);left=30;const u=()=>{if(left>0){rs.disabled=true;rs.textContent='Отправить письмо ещё раз через '+left+' с'}else{rs.disabled=false;rs.textContent='Отправить письмо ещё раз';clearInterval(tmr)}};u();tmr=setInterval(()=>{left--;u()},1000)};tick();
  rs.onclick=async()=>{rs.disabled=true;await sendCode();tick()};
@@ -5336,12 +5344,13 @@ function openChannelTypeStep(data,ov,onBack){
   if(r.error){toast('Не удалось загрузить официальный канал: '+r.error.message);return}
   chats.Lovable=(r.data||[]).filter(x=>ownerUser||x.status==='published').map(map);if(chats.Lovable.length){const last=chats.Lovable[chats.Lovable.length-1];CH[2]=last.t||'Фото';CH[3]=last.tm;CH[4]=0}
  }
+ async function loadSubscriberCount(){const r=await db.from('official_channel_subscribers').select('user_id',{count:'exact',head:true});if(!r.error){CH.subs=r.count||0;const row=document.querySelector('[data-official-channel="1"] .m');if(row)row.textContent=CH[2]+' · '+lvSubsText(CH.subs)}return CH.subs??0}
  async function setOwner(session){
   ownerUser=session&&session.user&&String(session.user.email||'').toLowerCase()===OWNER?session.user:null;
-  CH.owner=!!ownerUser;
-  await loadSettings();
-  await loadPosts();
+  CH.owner=!!ownerUser;await loadSettings();await loadPosts();await loadSubscriberCount();
  }
+ window.lvChannelState=async function(){const {data:{user}}=await db.auth.getUser();const [count,sub]=await Promise.all([loadSubscriberCount(),user?db.from('official_channel_subscribers').select('user_id').eq('user_id',user.id).maybeSingle():Promise.resolve({data:null})]);return {count,subscribed:!!sub.data}};
+ window.lvChannelToggle=async function(){const {data:{user}}=await db.auth.getUser();if(!user){toast('Войдите в аккаунт, чтобы подписаться на канал');return null}const q=await db.from('official_channel_subscribers').select('user_id').eq('user_id',user.id).maybeSingle();if(q.error){toast('Не удалось проверить подписку: '+q.error.message);return null}const r=q.data?await db.from('official_channel_subscribers').delete().eq('user_id',user.id):await db.from('official_channel_subscribers').insert({user_id:user.id});if(r.error){toast('Не удалось изменить подписку: '+r.error.message);return null}return {count:await loadSubscriberCount(),subscribed:!q.data}};
  const initial=db.auth.getSession().then(r=>setOwner(r.data&&r.data.session)).catch(e=>console.warn(e));
  db.auth.onAuthStateChange((_event,session)=>{
   setTimeout(async function(){
@@ -5354,7 +5363,7 @@ function openChannelTypeStep(data,ov,onBack){
  });
  const oldChatSheet=chatSheet;
  chatSheet=async function(p){
-  if(p&&p.ch&&!p.convId){await initial;await loadPosts();p.owner=!!ownerUser;chats[p[0]]=chats.Lovable||[]}
+  if(p&&p.ch&&!p.convId){p.owner=!!ownerUser;chats[p[0]]=chats.Lovable||[]}
   return oldChatSheet(p);
  };
  window.lvPublishPost=async function(body,mediaUrl){
@@ -5389,14 +5398,10 @@ function openChannelTypeStep(data,ov,onBack){
  };
  window.lvOwnerLogin=function(){
   const ov=document.createElement('div');ov.className='grp-ov';
-  ov.innerHTML='<div class="grp-scr grp-edit-scr" style="max-width:460px;margin:auto"><div class="grp-top"><button class="gb grp-bk" id="lvAuthX">✕</button><b>Вход владельца</b><span></span></div><div class="grp-body"><div class="grp-card-in" style="padding:18px"><div style="font-size:15px;font-weight:650;margin-bottom:8px">Официальный владелец Lovable</div><div style="color:#9299a5;font-size:13px;line-height:1.45;margin-bottom:16px">Ссылка для входа будет отправлена только на почту владельца.</div><input class="grp-in" type="email" readonly value="'+OWNER+'" style="width:100%;margin-bottom:14px"><button class="btn" id="lvAuthSend" style="width:100%">Отправить ссылку для входа</button><div id="lvAuthMsg" style="font-size:13px;color:#9aa4b2;line-height:1.45;margin-top:12px"></div></div></div></div>';
+  ov.innerHTML='<div class="grp-scr grp-edit-scr" style="max-width:460px;margin:auto"><div class="grp-top"><button class="gb grp-bk" id="lvAuthX">✕</button><b>Вход владельца</b><span></span></div><div class="grp-body"><div class="grp-card-in" style="padding:18px"><div style="font-size:15px;font-weight:650;margin-bottom:8px">Официальный владелец Lovable</div><div style="color:#9299a5;font-size:13px;line-height:1.45;margin-bottom:16px">Вход владельца — по паролю от аккаунта.</div><input class="grp-in" type="email" readonly value="'+OWNER+'" style="width:100%;margin-bottom:10px"><input class="grp-in" id="lvOwnerPass" type="password" autocomplete="current-password" placeholder="Пароль владельца" style="width:100%;margin-bottom:14px"><button class="btn" id="lvAuthSend" style="width:100%">Войти</button><button class="grp-bk" id="lvOwnerReset" style="margin-top:12px;width:100%">Сбросить пароль по почте</button><div id="lvAuthMsg" style="font-size:13px;color:#9aa4b2;line-height:1.45;margin-top:12px"></div></div></div></div>';
   document.body.appendChild(ov);const close=()=>ov.remove();ov.querySelector('#lvAuthX').onclick=close;ov.addEventListener('click',e=>{if(e.target===ov)close()});
-  ov.querySelector('#lvAuthSend').onclick=async function(){
-   const b=ov.querySelector('#lvAuthSend'),msg=ov.querySelector('#lvAuthMsg');b.disabled=true;b.textContent='Отправляем…';
-   const r=await db.auth.signInWithOtp({email:OWNER,options:{shouldCreateUser:true,emailRedirectTo:location.origin+location.pathname}});
-   b.disabled=false;b.textContent='Отправить ссылку для входа';
-   msg.textContent=r.error?'Ошибка: '+r.error.message:'Письмо отправлено на '+OWNER+'. Откройте ссылку в письме — приложение войдёт в аккаунт владельца.';
-  };
+  ov.querySelector('#lvAuthSend').onclick=async function(){const b=ov.querySelector('#lvAuthSend'),msg=ov.querySelector('#lvAuthMsg'),password=ov.querySelector('#lvOwnerPass').value;b.disabled=true;b.textContent='Входим…';const r=await db.auth.signInWithPassword({email:OWNER,password});b.disabled=false;b.textContent='Войти';msg.textContent=r.error?'Ошибка входа: '+r.error.message:'Вход выполнен.';if(!r.error)setTimeout(close,500)};
+  ov.querySelector('#lvOwnerReset').onclick=async function(){const msg=ov.querySelector('#lvAuthMsg');const r=await db.auth.resetPasswordForEmail(OWNER,{redirectTo:location.origin+location.pathname});msg.textContent=r.error?'Ошибка: '+r.error.message:'Ссылка для установки нового пароля отправлена на '+OWNER+'.'};
  };
  window.lvOwnerSignOut=async function(){await db.auth.signOut();ownerUser=null;CH.owner=false;toast('Вы вышли из аккаунта')};
  postSub=db.channel('lovable-official-channel').on('postgres_changes',{event:'*',schema:'public',table:'channel_posts'},payload=>{
