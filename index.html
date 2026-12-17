@@ -2418,7 +2418,7 @@ async function lvHydrateAccount(user,profile){
   if(c.kind==='channel'){row.ch=1;row.owner=c.memberRole==='owner'||c.memberRole==='admin'?1:0;row.photoPath=c.photo_path||null;row.isCommunityChannel=1;row.subs=cm.length;row.isPub=!!c.is_public;row.desc=c.description||'';row.noCopy=!!c.settings?.noCopy;row.joinReq=!!c.settings?.joinReq;row.allowWrite=!!c.settings?.allowWrite}
   else{
    row.grp=1;row.lvg=c.id;row.owner=c.memberRole==='owner'?1:0;row.photoPath=c.photo_path||null;
-   const g={id:c.id,name,photo:ph,desc:c.description||'',type:c.is_public?'Публичная':'Частная',links:1,link:row.link,history:c.settings?.history||'Скрыта',topics:!!c.settings?.topics,reactions:c.settings?.reactions||'Все реакции',welcome:false,perms:14,autoDel:c.settings?.autoDel||'Нет',members:cm.map(x=>({n:x.profiles?.display_name||x.profiles?.username||'Участник',owner:x.role==='owner',admin:x.role==='admin',userId:x.user_id,st:'был(а) недавно'})),msgs:[],banner:false,convId:c.id};
+   const g={id:c.id,name,photo:ph,desc:c.description||'',type:c.is_public?'Публичная':'Частная',links:1,link:row.link,history:c.settings?.history||'Скрыта',topics:!!c.settings?.topics,reactions:c.settings?.reactions||'Все реакции',welcome:false,perms:14,autoDel:c.settings?.autoDel||'Нет',members:cm.map(x=>({n:x.profiles?.display_name||x.profiles?.username||'Участник',owner:x.role==='owner',admin:x.role==='admin',userId:x.user_id,st:'был(а) недавно'})),msgs:[],banner:false,convId:c.id,photoPath:c.photo_path||null};
    LV_GROUPS[c.id]=g;
    const recent=await lvLoadMessages(c.id);g.msgs=recent.map(x=>({t:x.t,tm:x.tm,id:x.id,o:x.o}));
   }
@@ -4728,7 +4728,7 @@ function openCreateGroupSheet(){
    if(!g.link)g.link=lvUniqueInvite();
    const savedConv=me.id?await lvCreateConversation('group',name,'',{autoDel:opts[adIdx],history:g.history,reactions:g.reactions,type:g.type},photo,{invite_code:(g.link.split('+')[1]||null),is_public:false}):null;
    if(me.id&&!savedConv)return;
-   if(savedConv){g.id=savedConv.id;g.convId=savedConv.id;g.photo=savedConv.photoPath?await lvSignedMedia(savedConv.photoPath):'';}
+   if(savedConv){g.id=savedConv.id;g.convId=savedConv.id;g.photoPath=savedConv.photoPath||null;g.photo=savedConv.photoPath?await lvSignedMedia(savedConv.photoPath):'';}
    LV_GROUPS[g.id]=g;
    const now=new Date(),hm=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
    const row=[name,'#2563eb,#1d4ed8','Вы создали группу',hm,0];row.lvg=g.id;row.convId=g.convId;row.grp=1;row.owner=1;row.link=g.link;row.photo=g.photo;
@@ -5241,7 +5241,7 @@ function openChannelTypeStep(data,ov,onBack){
    const entry=[data.name,'#2563eb,#1d4ed8',data.desc||'Канал создан',hm,0];
    const savedChannel=me.id?await lvCreateConversation('channel',data.name,data.desc||'',{noCopy,joinReq,allowWrite:false},data.photo,{username:isPub?(slug||'channel'):null,invite_code:isPub?null:invCode,is_public:isPub}):null;
    if(me.id&&!savedChannel){return}
-   if(savedChannel){entry.convId=savedChannel.id;entry.photo=savedChannel.photoPath?await lvSignedMedia(savedChannel.photoPath):'';entry.isCommunityChannel=1;entry.grp=0;entry.isPub=isPub;entry.owner=1;entry.allowWrite=false;entry.subs=1;}
+   if(savedChannel){entry.convId=savedChannel.id;entry.photoPath=savedChannel.photoPath||null;entry.photo=savedChannel.photoPath?await lvSignedMedia(savedChannel.photoPath):'';entry.isCommunityChannel=1;entry.grp=0;entry.isPub=isPub;entry.owner=1;entry.allowWrite=false;entry.subs=1;}
    entry.ch=1;entry.owner=1;entry.v=0;entry.subs=1;entry.desc=(data.desc||'').trim();entry.noCopy=noCopy;entry.joinReq=joinReq;
    entry.link=isPub?'@'+(slug||'channel'):`lovable.app/+${invCode}`;
    if(typeof P!=='undefined'&&Array.isArray(P))P.unshift(entry);
