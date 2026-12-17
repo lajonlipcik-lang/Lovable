@@ -2063,7 +2063,7 @@ function syncDockAv(){
   });
 }
 /* ---------- screens ---------- */
-const P=[['Алина Соколова','#ff6b9a,#ff3d6e','Привет! Ты видел новую панель?','15:42',2],['Илхам Жан','#5ac8fa,#0a84ff','Пропущенный вызов','01:10',0],['Дизайн-чат','#ffd60a,#ff9f0a','Макс: смотрите, стекло как у Apple','14:03',5],['Мама','#30d158,#00a86b','Купи хлеба по дороге','вчера',0],['Артём К.','#bf5af2,#7d3cff','Окей, скину вечером','вчера',0],['Команда проекта','#ff9f0a,#ff453a','Релиз в пятницу, не забываем','пн',1],['Лера','#64d2ff,#30b0c7','Фотографии с поездки','вс',0],['Саша','#ff375f,#af52de','Ахаха, это супер','сб',0],['Новости дня','#8e8e93,#48484a','Курс, погода, события','сб',0]];
+const P=[];
 const ini=n=>n.split(' ').map(w=>w[0]).join('').slice(0,2);
 const rows=(f)=>[...P,...P,...P].map((p,i)=>f(p,i)).join('');
 const av=(p)=>{const ph=(p&&p.photo)||(p&&p.lvg&&typeof LV_GROUPS!=='undefined'&&LV_GROUPS[p.lvg]&&LV_GROUPS[p.lvg].photo)||'';return `<div class="av" style="overflow:hidden">${ph?`<img src="${ph}" alt="" style="width:100%;height:100%;object-fit:cover;display:block;border-radius:50%">`:ini(p[0])}</div>`};
@@ -5139,6 +5139,7 @@ function openChannelTypeStep(data,ov,onBack){
 /* ===== Локальное сохранение (localStorage) ===== */
 (function(){
  const K_P='lv_p_v1',K_G='lv_groups_v1',K_C='lv_chats_v1',K_U='lv_un_v1',K_L='lv_links_v1',K_MP='lv_me_photo_v1';
+ const DEMO_CONTACTS=new Set(['Алина Соколова','Илхам Жан','Дизайн-чат','Мама','Артём К.','Команда проекта','Лера','Саша','Новости дня']);
  const P_KEYS=['ch','grp','lvg','owner','v','subs','desc','photo','link','isPub','noCopy','joinReq','allowWrite','reactions','type','history','c','email','bio'];
  function serP(arr){
   return arr.map(r=>{const o={d:[r[0],r[1],r[2],r[3],r[4]],m:{}};P_KEYS.forEach(k=>{if(r[k]!==undefined)o.m[k]=r[k]});return o});
@@ -5153,7 +5154,7 @@ function openChannelTypeStep(data,ov,onBack){
   }catch(e){}
   try{
    const sp=localStorage.getItem(K_P);
-   if(sp&&typeof P!=='undefined'&&Array.isArray(P)){const arr=JSON.parse(sp);if(Array.isArray(arr)&&arr.length){P.splice(0,P.length,...deserP(arr))}}
+   if(sp&&typeof P!=='undefined'&&Array.isArray(P)){const arr=JSON.parse(sp);if(Array.isArray(arr)&&arr.length){P.splice(0,P.length,...deserP(arr).filter(r=>!DEMO_CONTACTS.has(String(r[0]||''))))}}
   }catch(e){}
   try{
    const sc=localStorage.getItem(K_C);
