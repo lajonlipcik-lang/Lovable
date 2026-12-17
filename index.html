@@ -4467,9 +4467,8 @@ async function openByUsername(handle,rect){
   const channel=await lvDbCore.from('conversations').select('id,title,description,photo_path,username,is_public,settings').eq('kind','channel').eq('username',h).eq('is_public',true).maybeSingle();
   if(channel.data){
    const c=channel.data;
-   if(c.settings?.joinReq){const {error}=await lvDbCore.from('conversation_join_requests').upsert({conversation_id:c.id,user_id:me.id,status:'pending'},{onConflict:'conversation_id,user_id'});if(error){lvToast('Не удалось отправить заявку: '+error.message);return}lvToast('Заявка на вступление отправлена');return}
-   const {error}=await lvDbCore.from('conversation_members').upsert({conversation_id:c.id,user_id:me.id,role:'subscriber'},{onConflict:'conversation_id,user_id'});
-   if(error){lvToast('Не удалось подписаться: '+error.message);return}
+   if(c.settings?.joinReq){const prior=await lvDbCore.from('conversation_join_requests').select('status').eq('conversation_id',c.id).eq('user_id',me.id).maybeSingle();if(!prior.data){const {error}=await lvDbCore.from('conversation_join_requests').insert({conversation_id:c.id,user_id:me.id,status:'pending'});if(error){lvToast('Не удалось отправить заявку: '+error.message);return}}lvToast('Заявка на вступление отправлена');return}
+   const prior=await lvDbCore.from('conversation_members').select('conversation_id').eq('conversation_id',c.id).eq('user_id',me.id).maybeSingle();if(!prior.data){const {error}=await lvDbCore.from('conversation_members').insert({conversation_id:c.id,user_id:me.id,role:'subscriber'});if(error){lvToast('Не удалось подписаться: '+error.message);return}}
    const {data:user}=await lvDbCore.auth.getUser();const {data:profile}=await lvDbCore.from('profiles').select('id,username,display_name,about,serial_number,avatar_path').eq('id',me.id).single();await lvHydrateAccount(user.user,profile);
    const row=P.find(x=>x.convId===c.id);if(row)chatSheet(row);return;
   }
