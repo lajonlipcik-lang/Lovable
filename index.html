@@ -3501,6 +3501,7 @@ const USER='<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 2
 let pend=null,el=null,box=null,email='',code='',tries=0,tmr=0,banT=0,busy=false;
 const $a=s=>box.querySelector(s);
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const withTimeout=(promise,ms,label='Запрос')=>Promise.race([promise,new Promise((_,reject)=>setTimeout(()=>reject(new Error(label+': превышено время ожидания. Проверьте соединение и попробуйте ещё раз.')),ms))]);
 const shake=n=>n&&n.animate&&n.animate([{transform:'translateX(0)'},{transform:'translateX(-9px)'},{transform:'translateX(8px)'},{transform:'translateX(-6px)'},{transform:'translateX(4px)'},{transform:'translateX(0)'}],{duration:420,easing:'ease-out'});
 const pop=n=>n&&n.animate&&n.animate([{transform:'scale(.78)'},{transform:'scale(1.14)'},{transform:'scale(1)'}],{duration:260,easing:'ease-out'});
 const buzz=ms=>{try{navigator.vibrate&&navigator.vibrate(ms)}catch(e){}};
@@ -3564,15 +3565,16 @@ user(){const i=$a('#aun'),ch=$a('#ach'),b=$a('#abt'),av=$a('#aav');let ok=false,
   if(!v){say('');return}
   const r=rule(v);if(r){say('bad',escH(r));return}
   say('','<u></u>Проверяем…');
-  dt=setTimeout(async()=>{if(my!==tk)return;const {data:found,error}=await window.lvDb.from('profiles').select('id').eq('username',v).maybeSingle();if(my!==tk)return;const {data:{user}}=await window.lvDb.auth.getUser();if(error){say('bad','Не удалось проверить username');return}if((found&&found.id!==user?.id)||taken(v)){say('bad','@'+escH(v)+' уже занят');return}ok=true;b.classList.remove('off');say('ok','✓ @'+escH(v)+' свободен');pop(ch)},350)};
+  dt=setTimeout(async()=>{if(my!==tk)return;try{const {data:found,error}=await withTimeout(window.lvDb.from('profiles').select('id').eq('username',v).maybeSingle(),9000,'Проверка username');if(my!==tk)return;if(error)throw error;const {data:{user},error:authError}=await withTimeout(window.lvDb.auth.getUser(),9000,'Проверка сессии');if(my!==tk)return;if(authError)throw authError;if((found&&found.id!==user?.id)||taken(v)){say('bad','@'+escH(v)+' уже занят');return}ok=true;b.classList.remove('off');say('ok','✓ @'+escH(v)+' свободен');pop(ch)}catch(e){if(my!==tk)return;ok=false;b.classList.add('off');say('bad',escH(e?.message||'Не удалось проверить username. Попробуйте ещё раз.'))}},350)};
  i.oninput=()=>{const raw=i.value,v=raw.toLowerCase().replace(/[^a-z0-9_]/g,'');if(v!==raw){i.value=v;shake(i.parentNode)}av.textContent=v?v[0].toUpperCase():'@';check()};
  const sug=()=>{let u=email.split('@')[0].toLowerCase().replace(/[^a-z0-9_]/g,'_').replace(/^_+|_+$/g,'');if(!/^[a-z]/.test(u))u='u'+u;while(u.length<4)u+=Math.floor(Math.random()*10);u=u.slice(0,20);let k=u;while(taken(k))k=u+Math.floor(10+Math.random()*90);return k};
  i.value=sug();av.textContent=i.value[0].toUpperCase();check();
  const go1=async()=>{if(busy)return;if(!ok){shake(i.parentNode);buzz(30);return}
-  busy=true;b.classList.add('busy');i.blur();const {data:{user},error:userError}=await window.lvDb.auth.getUser();if(userError||!user){busy=false;b.classList.remove('busy');err('Сессия входа потеряна. Войдите ещё раз');return}
-  const displayName=(pend.first+' '+(pend.last||'')).trim();const {data:profile,error}=await window.lvDb.from('profiles').update({username:i.value,display_name:displayName,updated_at:new Date().toISOString()}).eq('id',user.id).select('id,username,display_name,about,serial_number,avatar_path').single();
-  if(error){busy=false;b.classList.remove('busy');say('bad',error.code==='23505'?'Этот username уже занят':error.message);return}
-  const a={id:user.id,first:pend.first,last:pend.last,user:profile.username,bio:profile.about||'',num:profile.serial_number||1,photo:profile.avatar_path?window.lvDb.storage.from('avatars').getPublicUrl(profile.avatar_path).data.publicUrl:null};apply(email,a);busy=false;await lvHydrateAccount(user,profile);go('done')};
+  busy=true;b.classList.add('busy');i.blur();try{const {data:{user},error:userError}=await withTimeout(window.lvDb.auth.getUser(),9000,'Проверка сессии');if(userError||!user)throw new Error('Сессия входа потеряна. Войдите ещё раз');
+  const displayName=(pend.first+' '+(pend.last||'')).trim();const {data:profile,error}=await withTimeout(window.lvDb.from('profiles').update({username:i.value,display_name:displayName,updated_at:new Date().toISOString()}).eq('id',user.id).select('id,username,display_name,about,serial_number,avatar_path').single(),12000,'Сохранение профиля');
+  if(error)throw error;if(!profile)throw new Error('Профиль не найден. Обновите страницу и войдите снова.');
+  const a={id:user.id,first:pend.first,last:pend.last,user:profile.username,bio:profile.about||'',num:profile.serial_number||1,photo:profile.avatar_path?window.lvDb.storage.from('avatars').getPublicUrl(profile.avatar_path).data.publicUrl:null};apply(email,a);await lvHydrateAccount(user,profile);go('done')
+  }catch(e){ok=false;b.classList.add('off');say('bad',e?.code==='23505'?'Этот username уже занят':e?.message||'Не удалось сохранить профиль. Попробуйте ещё раз.')}finally{busy=false;b.classList.remove('busy')}};
  b.onclick=go1;i.onkeydown=e=>{if(e.key=='Enter')go1()};setTimeout(()=>i.focus(),700)},
 done(){$a('#adn').textContent=nm();buzz([15,50,25]);
  const N=me.num||1,e=$a('#asn'),t0=performance.now(),d=Math.min(900,300+N*40);
