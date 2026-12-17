@@ -5350,7 +5350,7 @@ function openChannelTypeStep(data,ov,onBack){
    await setOwner(session);
    if(session&&session.user){
     const r=await db.from('profiles').select('id,username,display_name,about,serial_number,avatar_path').eq('id',session.user.id).maybeSingle();
-    if(r.data&&r.data.username){await lvHydrateAccount(session.user,r.data)}
+    if(r.data&&r.data.username){await lvHydrateAccount(session.user,r.data)}else if(r.data&&!document.getElementById('auth')){email=session.user.email||'';pend={first:(r.data.display_name||'').split(' ')[0]||'',last:(r.data.display_name||'').split(' ').slice(1).join(' ')};open();go('name')}
    }else{ownerUser=null;CH.owner=false}
   },0);
  });
