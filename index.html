@@ -2454,7 +2454,7 @@ function chatSheet(p){const n0=p[0],isG=isGrpChat(p);
  const upd=()=>ab.classList.toggle('has',!!ti.value.trim());
  const fire=()=>{ab.classList.remove('fire');void ab.offsetWidth;ab.classList.add('fire');for(let i=0;i<5;i++){const e=document.createElement('i');e.className='lg pt';e.style.setProperty('--dx',(Math.random()*100-80)+'px');e.style.setProperty('--dy',-(40+Math.random()*90)+'px');e.style.animationDelay=i*45+'ms';ab.appendChild(e);setTimeout(()=>e.remove(),1200)}};
  const send=()=>{const t=ti.value.trim();if(!t)return;if(p.ch&&!p.owner)return;m.push({t,o:p.ch&&p.owner?0:1,tm:hm(),q:p.ch?null:reply});reply=null;rp.hidden=true;ti.value='';ti.style.height='auto';fire();setTimeout(upd,650);navigator.vibrate&&navigator.vibrate(8);
-  if(p.ch&&p.owner){draw(false,m.length-1);p[2]=t;p[3]=hm();return}
+  if(p.ch&&p.owner){draw(false,m.length-1);p[2]=t;p[3]=hm();if(window.lvPublishPost)window.lvPublishPost(t);return}
   if(isG){draw(false,m.length-1);p[2]=t;p[3]=hm();return}
   draw(true,m.length-1);st.textContent='печатает…';
   setTimeout(()=>{m.push({t:RP[Math.random()*RP.length|0],o:0,tm:hm()});st.textContent='в сети';draw(false,m.length-1)},1300)};
@@ -2470,7 +2470,7 @@ function chatSheet(p){const n0=p[0],isG=isGrpChat(p);
   mn.style.top=top+'px';mn.style[right?'right':'left']='12px'};
  const react=i=>{if(rxMode==='Выкл.'){if(typeof showFwToast==='function')showFwToast('Реакции отключены в настройках');return}m[i].rx=!m[i].rx;draw()};
  const setReply=i=>{const x=m[i];if(!x||p.ch)return;reply={n:x.o?me.first:n0,t:x.gift?('Подарок · '+x.gift.n):(x.t||'Фото')};rp.innerHTML='';const q=document.createElement('div');q.className='q';const bb=document.createElement('b');bb.textContent=reply.n;const sp=document.createElement('span');sp.textContent=reply.t;q.append(bb,sp);const c=document.createElement('button');c.className='gb';c.style.cssText='width:34px;min-width:34px;height:34px;padding:0';c.innerHTML=SV.x;c.onclick=()=>{reply=null;rp.hidden=true};rp.append(q,c);rp.hidden=false;ti.focus()};
- const msgMenu=(i,b)=>{const x=m[i],fwFrom=p.ch?(isOwnCh?n0:'Lovable'):(x.o?me.first:n0);const rxOk=rxMode!=='Выкл.';if(p.ch){const its=[];if(!noCopyOn)its.push([IS(I.fwd),'Переслать',()=>forwardSheet(x,fwFrom)]);if(rxOk)its.push([LG(20),x.rx?'Убрать реакцию':'Поставить сердце',()=>react(i)]);if(!noCopyOn)its.push([IS(I.copy),'Копировать',()=>{navigator.clipboard&&navigator.clipboard.writeText(x.t||'')}]);if(isOwnCh)its.push([IS(I.trash),'Удалить',()=>showDelConfirm(s,b,n0,()=>disintegrateBubble(b,box,()=>{m.splice(i,1);draw()}),true),'dg']);if(!its.length){if(typeof showFwToast==='function')showFwToast('Копирование и реакции отключены владельцем');return}menu(its,b,0);return}
+ const msgMenu=(i,b)=>{const x=m[i],fwFrom=p.ch?(isOwnCh?n0:'Lovable'):(x.o?me.first:n0);const rxOk=rxMode!=='Выкл.';if(p.ch){const its=[];if(!noCopyOn)its.push([IS(I.fwd),'Переслать',()=>forwardSheet(x,fwFrom)]);if(rxOk)its.push([LG(20),x.rx?'Убрать реакцию':'Поставить сердце',()=>react(i)]);if(!noCopyOn)its.push([IS(I.copy),'Копировать',()=>{navigator.clipboard&&navigator.clipboard.writeText(x.t||'')}]);if(isOwnCh){its.push([IS(I.brush),'Изменить',()=>{const next=window.prompt('Изменить публикацию',x.t||'');if(next===null||!next.trim())return;const value=next.trim();if(window.lvEditPost)window.lvEditPost(x.id,value).then(ok=>{if(ok){x.t=value;draw()}})}]);its.push([IS(I.trash),'Удалить',()=>showDelConfirm(s,b,n0,()=>disintegrateBubble(b,box,()=>{if(window.lvDeletePost)window.lvDeletePost(x.id);m.splice(i,1);draw()}),true),'dg']);}if(!its.length){if(typeof showFwToast==='function')showFwToast('Копирование и реакции отключены владельцем');return}menu(its,b,0);return}
  if(x.gift){const giftIc='<svg viewBox="0 0 24 24" style="width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7"/><path d="M7.5 8a2.5 2.5 0 010-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 010 5"/></svg>';menu([[IS(I.reply),'Ответить',()=>setReply(i)],[giftIc,'Отправить подарок '+n0,()=>sendGiftSheet(p,()=>draw(false,m.length-1))],[IS(I.trash),'Удалить',()=>showDelConfirm(s,b,n0,()=>disintegrateBubble(b,box,()=>{m.splice(i,1);draw()}),x.o),'dg']],b,x.o);return}
  const dIts=[[IS(I.reply),'Ответить',()=>setReply(i)],[IS(I.fwd),'Переслать',()=>forwardSheet(x,fwFrom)]];if(rxOk)dIts.push([LG(20),x.rx?'Убрать реакцию':'Поставить сердце',()=>react(i)]);dIts.push([IS(I.copy),'Копировать',()=>{navigator.clipboard&&navigator.clipboard.writeText(x.t||'')}],[IS(I.trash),'Удалить',()=>showDelConfirm(s,b,n0,()=>disintegrateBubble(b,box,()=>{m.splice(i,1);draw()}),x.o),'dg']);menu(dIts,b,x.o)};
  const op=()=>profileSheet(p,m,{wall:()=>{wpi=(wpi+1)%WP.length;paint(true)},clear:()=>{m.length=0;draw()},giftSent:()=>{draw(false,m.length-1)},renamed:()=>{s.querySelector('.tpill b').textContent=p[0];s.querySelector('.pr').textContent=ini(p[0])},money:a=>{m.push({t:'Перевод: '+a+' сом',o:1,tm:hm()});draw(false,m.length-1)}},s.querySelector('.pr').getBoundingClientRect());s.querySelector('.pr').onclick=op;s.querySelector('.tpill').onclick=op;
@@ -3010,32 +3010,7 @@ PG.gtg=t=>{ST.glass=ST.glass?0:1;try{localStorage.setItem('lv_glass',ST.glass)}c
 /* Канал Lovable */
 let chMuted=false,chSub=true;
 const muteText=()=>chMuted?'Включить звук':'Выключить звук';
-chats.Lovable=[{
- html:`<b class="rt-h">🚀 Lovable 0.2 — большое обновление!</b>
-<p>Продолжаем развивать мессенджер и приводить интерфейс в порядок. В этот раз особое внимание уделили Маркету, настройкам и чистоте дизайна.</p>
-<b class="rt-sh">Что нового?</b>
-<b class="rt-sec">💎 Маркет и валюта</b>
-<ul class="rt-ul">
-<li>Новая собственная валюта <b>«Люмы»</b> вместо звёзд.</li>
-<li>Живой график оценки коллекции, поиск, сортировка и вкладка избранного.</li>
-<li>История операций и отображение владельца <a class="rt-m" href="javascript:void(0)">@Lovable</a>.</li>
-<li>Убрали лишние подписи редкости и смену фона на экране осмотра.</li>
-</ul>
-<b class="rt-sec">⚙️ Настройки и память</b>
-<ul class="rt-ul">
-<li>Новый чистый список настроек без тяжёлых карточек и лишних заголовков.</li>
-<li>Отдельный экран «Память и кэш» с наглядным разбором хранилища.</li>
-</ul>
-<b class="rt-sec">✨ Интерфейс</b>
-<ul class="rt-ul">
-<li>Полупрозрачное стекло в шапке чата с мягкими бликами.</li>
-<li>Выровненная кнопка «Назад» и ровный одиночный ободок у аватара.</li>
-<li>Откалиброванная строка ввода и кнопки вложения и микрофона.</li>
-</ul>
-<p class="rt-end">Спасибо, что тестируете Lovable с нами. Дальше — больше.</p>`,
- t:'🚀 Lovable 0.2 — большое обновление!\n\nПродолжаем развивать мессенджер и приводить интерфейс в порядок. В этот раз особое внимание уделили Маркету, настройкам и чистоте дизайна.\n\nЧто нового?\n\n💎 Маркет и валюта\n• Новая собственная валюта «Люмы» вместо звёзд.\n• Живой график оценки коллекции, поиск, сортировка и вкладка избранного.\n• История операций и владелец @Lovable.\n• Убрали лишние подписи редкости и смену фона на экране осмотра.\n\n⚙️ Настройки и память\n• Новый чистый список настроек без тяжёлых карточек и лишних заголовков.\n• Отдельный экран «Память и кэш» с наглядным разбором хранилища.\n\n✨ Интерфейс\n• Полупрозрачное стекло в шапке чата с мягкими бликами.\n• Выровненная кнопка «Назад» и ровный одиночный ободок у аватара.\n• Откалиброванная строка ввода и кнопки вложения и микрофона.\n\nСпасибо, что тестируете Lovable с нами. Дальше — больше.',
- o:0,tm:'00:43'
-}];
+chats.Lovable=[];
 if(typeof UN!=='undefined')UN.Lovable='lovable';
 function chInit(s,p){s.classList.add('is-ch');const nm=(p&&p[0])?String(p[0]):'Lovable';s.style.setProperty('--ch-title',JSON.stringify(nm));const b=s.querySelector('#chb');if(b){b.textContent=muteText();b.onclick=()=>{chMuted=!chMuted;b.textContent=muteText();anim(b,[{transform:'scale(.95)'},{transform:'scale(1)'}],220)}}}
 function chProfile(s,p,m){const b=s.querySelectorAll('.cap button'),label=(i,t)=>b[i].querySelector('span').textContent=t;
@@ -3048,7 +3023,7 @@ function chProfile(s,p,m){const b=s.querySelectorAll('.cap button'),label=(i,t)=
  if(more)more.onclick=e=>{if(e){e.preventDefault();e.stopPropagation();}
   const chLink=p.link||((typeof UN!=='undefined'&&UN[p[0]])?'@'+UN[p[0]]:'@lovable');
   const mIts=[];
-  if(p.owner)mIts.push([IS(I.brush),'Управление каналом',()=>openChannelSettings(p,syncChHdr)]);
+  if(p.owner){mIts.push([IS(I.brush),'Управление каналом',()=>openChannelSettings(p,syncChHdr)]);mIts.push([IS(I.brush),'Управление публикациями',()=>{if(typeof showFwToast==='function')showFwToast('Публикации можно отправлять через поле внизу; удерживайте пост для изменения или удаления') }]);mIts.push([IS(I.brush),'Выйти из аккаунта владельца',()=>window.lvOwnerSignOut&&window.lvOwnerSignOut()]);}else{mIts.push([IS(I.brush),'Вход владельца',()=>window.lvOwnerLogin&&window.lvOwnerLogin()]);}
   mIts.push([IS(I.copy),'Копировать ссылку',()=>{navigator.clipboard&&navigator.clipboard.writeText(chLink).catch(()=>{});if(typeof showFwToast==='function')showFwToast('Скопировано: '+chLink)}]);
   mIts.push([IS(I.trash),'Удалить канал',()=>askDelete(p),'dg']);
   gmenu(s,mIts,more,true)}}
@@ -5191,6 +5166,116 @@ function openChannelTypeStep(data,ov,onBack){
   if(e.target.closest('.grp-save-btn,#csSave,#geSave,#sd,#cok,#ab,.grp-go,.btn,[data-a=ok]'))setTimeout(saveAll,180);
  });
  setInterval(saveAll,4000);
+})();
+</script>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+/* Lovable official channel — Supabase connection */
+(()=>{
+ const OWNER_EMAIL='sajfovahmad@gmail.com';
+ const SB_URL='https://dhdnijbqnvadtcseynal.supabase.co';
+ const SB_KEY='sb_publishable_V76UGKVwGf4nmaM92cThww__o4L6qfV';
+ const db=window.supabase.createClient(SB_URL,SB_KEY,{
+  auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}
+ });
+ window.lvDb=db;
+ let ownerUser=null,loaded=false,loading=null,rt=null;
+ const toast=t=>{if(typeof showFwToast==='function')showFwToast(t);else console.info('[Lovable]',t)};
+ const mapPost=x=>({id:x.id,t:(x.title?x.title+'\n\n':'')+(x.body||''),img:x.media_url||'',o:0,tm:new Date(x.published_at||x.created_at).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})});
+ async function loadPosts(){
+  if(loading)return loading;
+  loading=(async()=>{
+   const {data,error}=await db.from('channel_posts').select('id,title,body,media_url,status,published_at,created_at').order('created_at',{ascending:true});
+   if(error){toast('Не удалось загрузить публикации: '+error.message);return false}
+   chats.Lovable=(data||[]).filter(x=>ownerUser||x.status==='published').map(mapPost);
+   loaded=true;return true;
+  })();
+  try{return await loading}finally{loading=null}
+ }
+ async function applySession(session){
+  ownerUser=session&&session.user&&String(session.user.email||'').toLowerCase()===OWNER_EMAIL?session.user:null;
+  CH.owner=!!ownerUser;
+  if(loaded)loaded=false;
+  await loadPosts();
+ }
+ async function ready(){
+  const {data,error}=await db.auth.getSession();
+  if(error)console.warn('Lovable auth session:',error.message);
+  await applySession(data&&data.session);
+ }
+ const readyPromise=ready();
+ db.auth.onAuthStateChange((_event,session)=>{setTimeout(()=>applySession(session),0)});
+ window.lvOwnerLogin=()=>{
+  const ov=document.createElement('div');ov.className='grp-ov';
+  ov.innerHTML=`<div class="grp-scr grp-edit-scr" style="max-width:460px;margin:auto">
+   <div class="grp-top"><button class="gb grp-bk" id="lvAuthX">✕</button><b>Вход владельца</b><span></span></div>
+   <div class="grp-body">
+    <div class="grp-card-in" style="padding:18px">
+     <div style="font-size:15px;font-weight:650;margin-bottom:8px">Официальный владелец Lovable</div>
+     <div style="color:#9299a5;font-size:13px;line-height:1.45;margin-bottom:16px">Вход доступен только аккаунту владельца. Ссылка подтверждения придёт на указанную почту.</div>
+     <input class="grp-in" id="lvOwnerMail" type="email" readonly value="${OWNER_EMAIL}" style="width:100%;margin-bottom:14px">
+     <button class="btn" id="lvAuthSend" style="width:100%">Отправить ссылку для входа</button>
+     <div id="lvAuthMsg" style="font-size:13px;color:#9aa4b2;line-height:1.45;margin-top:12px"></div>
+    </div>
+   </div></div>`;
+  document.body.appendChild(ov);
+  const close=()=>ov.remove();ov.querySelector('#lvAuthX').onclick=close;ov.addEventListener('click',e=>{if(e.target===ov)close()});
+  ov.querySelector('#lvAuthSend').onclick=async()=>{
+   const b=ov.querySelector('#lvAuthSend'),msg=ov.querySelector('#lvAuthMsg');b.disabled=true;b.textContent='Отправляем…';
+   const {error}=await db.auth.signInWithOtp({email:OWNER_EMAIL,options:{shouldCreateUser:true,emailRedirectTo:location.origin+location.pathname}});
+   b.disabled=false;b.textContent='Отправить ссылку для входа';
+   if(error){msg.textContent='Ошибка: '+error.message;return}
+   msg.textContent='Письмо отправлено на '+OWNER_EMAIL+'. Откройте его и нажмите ссылку входа, затем вернитесь в Lovable.';
+  };
+ };
+ window.lvOwnerSignOut=async()=>{await db.auth.signOut();toast('Вы вышли из аккаунта владельца');};
+ window.lvPublishPost=async(body)=>{
+  if(!ownerUser){toast('Сначала войдите как владелец');return false}
+  const {data,error}=await db.from('channel_posts').insert({body,status:'published',published_at:new Date().toISOString(),created_by:ownerUser.id}).select('id').single();
+  if(error){toast('Не удалось опубликовать: '+error.message);return false}
+  const arr=chats.Lovable||[];const local=arr[arr.length-1];if(local&&!local.id)local.id=data.id;
+  await db.from('audit_log').insert({actor:ownerUser.id,action:'publish_channel_post',target_id:data.id,details:{body_length:body.length}});
+  toast('Пост опубликован');return true;
+ };
+ window.lvDeletePost=async(id)=>{
+  if(!id||!ownerUser)return false;
+  const {error}=await db.from('channel_posts').delete().eq('id',id);
+  if(error){toast('Не удалось удалить пост: '+error.message);return false}
+  await db.from('audit_log').insert({actor:ownerUser.id,action:'delete_channel_post',target_id:id,details:{}});
+  return true;
+ };
+ window.lvEditPost=async(id,body)=>{
+  if(!id||!ownerUser)return false;
+  const {error}=await db.from('channel_posts').update({body,updated_at:new Date().toISOString()}).eq('id',id);
+  if(error){toast('Не удалось изменить пост: '+error.message);return false}
+  await db.from('audit_log').insert({actor:ownerUser.id,action:'edit_channel_post',target_id:id,details:{body_length:body.length}});
+  toast('Публикация изменена');return true;
+ };
+ const originalChatSheet=chatSheet;
+ chatSheet=async function(p){
+  if(p&&p.ch&&p[0]==='Lovable'){
+   await readyPromise;
+   await loadPosts();
+   p.owner=!!ownerUser;
+   if(ownerUser)CH.owner=true;
+  }
+  return originalChatSheet(p);
+ };
+ rt=db.channel('lovable-channel-posts').on('postgres_changes',{event:'*',schema:'public',table:'channel_posts'},payload=>{
+  const row=payload.new||payload.old;if(!row||!row.id)return;
+  const arr=chats.Lovable||(chats.Lovable=[]);
+  if(payload.eventType==='INSERT'&&row.status==='published'&&!arr.some(x=>x.id===row.id)){
+   const item=mapPost(row);arr.push(item);
+   const box=document.querySelector('.sheet.chat.is-ch .msgs');
+   if(box){const d=document.createElement('div');d.className='b mi';d.dataset.postId=row.id;d.textContent=item.t;const tm=document.createElement('span');tm.className='mt';tm.textContent=item.tm;d.appendChild(tm);box.appendChild(d);const sc=box.closest('.sc');if(sc)sc.scrollTo({top:sc.scrollHeight,behavior:'smooth'})}
+  }else if(payload.eventType==='UPDATE'){
+   const old=arr.find(x=>x.id===row.id);if(old){const item=mapPost(row);old.t=item.t;const el=document.querySelector('.sheet.chat.is-ch .b[data-post-id="'+row.id+'"]');if(el)el.textContent=item.t}
+  }else if(payload.eventType==='DELETE'){
+   const i=arr.findIndex(x=>x.id===row.id);if(i>=0)arr.splice(i,1);
+   document.querySelector('.sheet.chat.is-ch .b[data-post-id="'+row.id+'"]')?.remove();
+  }
+ }).subscribe();
 })();
 </script>
 </body>
