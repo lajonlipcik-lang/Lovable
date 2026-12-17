@@ -2314,7 +2314,8 @@ function glassSheet(){
 const fi=document.createElement('input');fi.type='file';fi.accept='image/*';fi.hidden=true;document.body.appendChild(fi);
 fi.onchange=async()=>{const f=fi.files[0];if(!f)return;if(window.lvUploadAvatar){const url=await window.lvUploadAvatar(f);if(url)me.photo=url}else me.photo=URL.createObjectURL(f);document.querySelectorAll('.ava').forEach(a=>{a.style.backgroundImage=`url(${me.photo})`;a.textContent=''});syncDockAv()};
 
-const lvDbCore=window.lvDb;window.lvDbCore=lvDbCore;
+const lvDbCore=window.lvDb;
+lvDbCore.auth.onAuthStateChange((event,session)=>{if(event==='USER_UPDATED'&&session?.user?.email){me.email=session.user.email;ST.mail=session.user.email;ls.set(LKEY,session.user.email)}});window.lvDbCore=lvDbCore;
 const lvToast=t=>{if(typeof showFwToast==='function')showFwToast(t);else console.warn('[Lovable]',t)};
 const lvFileExt=f=>({ 'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/avif':'avif','video/mp4':'mp4','video/quicktime':'mov','audio/mpeg':'mp3','audio/mp4':'m4a','application/pdf':'pdf' }[f.type]||'bin');
 const lvDataFile=async(v,name='image.jpg')=>{if(!v||!String(v).startsWith('data:'))return null;const r=await fetch(v);const b=await r.blob();return new File([b],name,{type:b.type||'image/jpeg'})};
@@ -3610,12 +3611,11 @@ PG.puser=()=>pg('Имя пользователя',`<div class='grp'><div class='
  s.querySelector('#ns').onclick=async()=>{if(!check()){shake(i);return}if(me.id){const {error}=await lvDbCore.from('profiles').update({username:i.value,updated_at:new Date().toISOString()}).eq('id',me.id);if(error){h.textContent=error.code==='23505'?'Этот username уже занят':error.message;h.style.color='#ff453a';return}}me.user=i.value;saveMe();show(cur);document.querySelectorAll('.sheet em').forEach(e=>{if(e.closest('[data-a=puser]'))e.textContent='@'+me.user});closeS(s)}});
 
 /* --- смена почты --- */
-PG.pmail=()=>pg('Электронная почта',`<div class='grp'><div class='it'><input id='em' type='email' inputmode='email' autocapitalize='off' autocomplete='email' placeholder='name@example.com'></div></div>`+ht('По этому адресу вы входите в Lovable, на него приходят коды подтверждения.')+gp(`<div class='it bl' id='sm' style='justify-content:center;min-height:52px;font-weight:600'>Сохранить</div>`),s=>{
+PG.pmail=()=>pg('Электронная почта',`<div class='grp'><div class='it'><input id='em' type='email' inputmode='email' autocapitalize='off' autocomplete='email' placeholder='name@example.com'></div></div>`+ht('По этому адресу вы входите в Lovable и получаете ссылки подтверждения.')+gp(`<div class='it bl' id='sm' style='justify-content:center;min-height:52px;font-weight:600'>Сохранить</div>`),s=>{
  const i=s.querySelector('#em');i.value='';i.oninput=()=>{i.style.color=''};
- s.querySelector('#sm').onclick=()=>{const v=i.value.trim().toLowerCase();
+ s.querySelector('#sm').onclick=async()=>{const v=i.value.trim().toLowerCase();
   if(!RE.test(v)){i.style.color='#ff453a';shake(i);buzz(30);return}
-  if(v!==me.email){const old=me.email;if(accs()[v]&&v!==old){i.style.color='#ff453a';shake(i);return}
-   if(old)delAcc(old);me.email=v;ST.mail=v;saveMe();ls.set(SKEY,v);ls.set(LKEY,v)}
+  if(v!==me.email){const {error}=await lvDbCore.auth.updateUser({email:v});if(error){i.style.color='#ff453a';shake(i);if(typeof showFwToast==='function')showFwToast('Не удалось изменить почту: '+error.message);return}if(typeof showFwToast==='function')showFwToast('Письмо подтверждения отправлено на '+v+'. Почта изменится после подтверждения.');closeS(s);return}
   pvr();if(cur==3)show(3);closeS(s)}});
 
 document.addEventListener('click',e=>{const it=e.target.closest('.sheet .it');if(!it||it.textContent.trim()!='Добавить аккаунт')return;
