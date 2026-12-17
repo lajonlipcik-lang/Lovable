@@ -5086,15 +5086,24 @@ function lvUniqueInvite(){
  LV_USED_LINKS.add(url.toLowerCase());
  return url;
 }
-function lvJoinByLink(raw){
- const s=String(raw||'').trim().replace(/^https?:\/\//i,'').toLowerCase();
- if(!s.includes('lovable.app/+'))return false;
- const targetG=(typeof LV_GROUPS!=='undefined')?Object.entries(LV_GROUPS).find(([,x])=>x&&x.link&&String(x.link).toLowerCase()===s):null;
- if(targetG){if(typeof openGroupChat==='function'){openGroupChat(targetG[0]);return true}}
- const targetP=(typeof P!=='undefined'&&Array.isArray(P))?P.find(x=>x&&x.link&&String(x.link).toLowerCase()===s):null;
- if(targetP){if(targetP.lvg&&typeof openGroupChat==='function'){openGroupChat(targetP.lvg);return true}if(typeof chatSheet==='function'){chatSheet(targetP);return true}}
- if(typeof showFwToast==='function')showFwToast('Ссылка недействительна или устарела');
- return false;
+async function lvJoinByLink(raw){
+ const clean=String(raw||'').trim().replace(/^https?:\\/\\//i,'').toLowerCase();
+ if(!clean.includes('lovable.app/+'))return false;
+ const targetG=Object.entries(LV_GROUPS).find(([,x])=>x&&x.link&&String(x.link).toLowerCase()===clean);
+ if(targetG){openGroupChat(targetG[0]);return true}
+ const targetP=P.find(x=>x&&x.link&&String(x.link).toLowerCase()===clean);
+ if(targetP){if(targetP.lvg)openGroupChat(targetP.lvg);else chatSheet(targetP);return true}
+ if(!me.id){if(typeof showFwToast==='function')showFwToast('Сначала войдите в аккаунт');return false}
+ const code=clean.split('lovable.app/+')[1].split(/[/?#]/)[0];
+ const {data,error}=await lvDbCore.rpc('join_conversation_by_invite',{p_code:code});
+ if(error||!data){if(typeof showFwToast==='function')showFwToast(error?'Не удалось вступить: '+error.message:'Ссылка недействительна');return false}
+ if(data.status==='pending'){if(typeof showFwToast==='function')showFwToast('Заявка на вступление отправлена администратору');return true}
+ const {data:user}=await lvDbCore.auth.getUser();const {data:profile}=await lvDbCore.from('profiles').select('id,username,display_name,about,serial_number,avatar_path').eq('id',me.id).single();
+ await lvHydrateAccount(user.user,profile);
+ const row=P.find(x=>x.convId===data.conversation_id);
+ if(row){if(row.lvg)openGroupChat(row.lvg);else chatSheet(row)}
+ if(typeof showFwToast==='function')showFwToast('Вы вступили в сообщество');
+ return true;
 }
 function openCreateChannelSheet(){
  let name='',desc='',photo='';
