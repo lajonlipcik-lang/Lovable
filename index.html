@@ -3023,7 +3023,7 @@ function chProfile(s,p,m){const b=s.querySelectorAll('.cap button'),label=(i,t)=
  if(more)more.onclick=e=>{if(e){e.preventDefault();e.stopPropagation();}
   const chLink=p.link||((typeof UN!=='undefined'&&UN[p[0]])?'@'+UN[p[0]]:'@lovable');
   const mIts=[];
-  if(p.owner){mIts.push([IS(I.brush),'Управление каналом',()=>openChannelSettings(p,syncChHdr)]);mIts.push([IS(I.brush),'Управление публикациями',()=>{if(typeof showFwToast==='function')showFwToast('Публикации можно отправлять через поле внизу; удерживайте пост для изменения или удаления') }]);mIts.push([IS(I.brush),'Выйти из аккаунта владельца',()=>window.lvOwnerSignOut&&window.lvOwnerSignOut()]);}else{mIts.push([IS(I.brush),'Вход владельца',()=>window.lvOwnerLogin&&window.lvOwnerLogin()]);}
+  if(p.owner){mIts.push([IS(I.brush),'Управление каналом',()=>openChannelSettings(p,syncChHdr)]);mIts.push([IS(I.brush),'Новый пост',()=>{const ti=s.querySelector('#ti');if(ti){ti.placeholder='Новая публикация';ti.focus()}}]);mIts.push([IS(I.brush),'Выйти из аккаунта владельца',()=>window.lvOwnerSignOut&&window.lvOwnerSignOut()]);}else{mIts.push([IS(I.brush),'Вход владельца',()=>window.lvOwnerLogin&&window.lvOwnerLogin()]);}
   mIts.push([IS(I.copy),'Копировать ссылку',()=>{navigator.clipboard&&navigator.clipboard.writeText(chLink).catch(()=>{});if(typeof showFwToast==='function')showFwToast('Скопировано: '+chLink)}]);
   mIts.push([IS(I.trash),'Удалить канал',()=>askDelete(p),'dg']);
   gmenu(s,mIts,more,true)}}
@@ -3113,6 +3113,7 @@ function openChannelSettings(p,onSave){
    p.isPub=draft.isPub;p.noCopy=draft.noCopy;p.joinReq=draft.joinReq;p.allowWrite=draft.allowWrite;p.reactions=draft.reactions;
    navigator.vibrate&&navigator.vibrate(10);
    if(typeof showFwToast==='function')showFwToast('Настройки канала сохранены');
+   if(window.lvSaveChannelSettings)window.lvSaveChannelSettings(draft);
    close();onSave&&onSave();
   };
  };
@@ -5230,6 +5231,13 @@ function openChannelTypeStep(data,ov,onBack){
   };
  };
  window.lvOwnerSignOut=async()=>{await db.auth.signOut();toast('Вы вышли из аккаунта владельца');};
+ window.lvSaveChannelSettings=async(draft)=>{
+  if(!ownerUser)return false;
+  const {error}=await db.from('channel_settings').update({channel_title:draft.name,channel_username:draft.link,channel_description:draft.desc,updated_at:new Date().toISOString(),updated_by:ownerUser.id}).eq('id',true);
+  if(error){toast('Не удалось сохранить настройки: '+error.message);return false}
+  await db.from('audit_log').insert({actor:ownerUser.id,action:'update_channel_settings',details:{title:draft.name}});
+  return true;
+ };
  window.lvPublishPost=async(body)=>{
   if(!ownerUser){toast('Сначала войдите как владелец');return false}
   const {data,error}=await db.from('channel_posts').insert({body,status:'published',published_at:new Date().toISOString(),created_by:ownerUser.id}).select('id').single();
@@ -5266,7 +5274,7 @@ function openChannelTypeStep(data,ov,onBack){
   const row=payload.new||payload.old;if(!row||!row.id)return;
   const arr=chats.Lovable||(chats.Lovable=[]);
   if(payload.eventType==='INSERT'&&row.status==='published'&&!arr.some(x=>x.id===row.id)){
-   const item=mapPost(row);arr.push(item);
+   const item=mapPost(row);const pending=arr.find(x=>!x.id&&x.t===item.t);if(pending)pending.id=row.id;else arr.push(item);
    const box=document.querySelector('.sheet.chat.is-ch .msgs');
    if(box){const d=document.createElement('div');d.className='b mi';d.dataset.postId=row.id;d.textContent=item.t;const tm=document.createElement('span');tm.className='mt';tm.textContent=item.tm;d.appendChild(tm);box.appendChild(d);const sc=box.closest('.sc');if(sc)sc.scrollTo({top:sc.scrollHeight,behavior:'smooth'})}
   }else if(payload.eventType==='UPDATE'){
