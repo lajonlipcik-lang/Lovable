@@ -5414,5 +5414,89 @@ function openChannelTypeStep(data,ov,onBack){
  }).subscribe();
 })();
 </script>
+
+<script>
+/* Lovable cloud preferences sync */
+(()=>{
+ const db=window.lvDb;
+ if(!db||!db.auth||!db.from)return;
+ const PREF_KEY='lv_ct';
+ const LOCAL_KEYS=['lv_ct','lv_glass','lv_fd','lv_mute','lv_gone','lv_clear','lv_bl'];
+ let activeUser=null,saveTimer=0,lastSnapshot='',loading=false;
+ const readLocal=()=>{
+  const out={};
+  for(const k of LOCAL_KEYS){try{const v=localStorage.getItem(k);if(v!==null)out[k]=v}catch(e){}}
+  return out;
+ };
+ const snapshot=()=>{
+  let state={},theme={};
+  try{if(typeof ST!=='undefined')state=JSON.parse(JSON.stringify(ST))}catch(e){}
+  try{if(typeof ctState!=='undefined')theme=JSON.parse(JSON.stringify(ctState))}catch(e){}
+  try{if(theme.img&&theme.img.length>450000)theme.img=''}catch(e){}
+  let glass=null;try{glass=localStorage.getItem('lv_glass')}catch(e){}
+  return {version:1,state,chatTheme:theme,glass,local:readLocal()};
+ };
+ const restore=async(uid)=>{
+  if(!uid||loading)return;
+  loading=true;
+  try{
+   const {data,error}=await db.from('user_settings').select('settings').eq('user_id',uid).maybeSingle();
+   if(error)throw error;
+   const p=data?.settings;
+   if(p&&p.version===1){
+    if(p.state&&typeof ST!=='undefined')Object.assign(ST,p.state);
+    if(p.chatTheme&&typeof ctState!=='undefined')Object.assign(ctState,p.chatTheme);
+    const local={...(p.local||{})};
+    if(p.glass!==null&&p.glass!==undefined)local.lv_glass=p.glass;
+    for(const k of LOCAL_KEYS){if(Object.prototype.hasOwnProperty.call(local,k)){try{localStorage.setItem(k,String(local[k]))}catch(e){}}}
+    try{if(typeof applyChatTheme==='function')applyChatTheme()}catch(e){}
+    try{if(typeof setGlass==='function')setGlass()}catch(e){}
+    lastSnapshot=JSON.stringify(snapshot());
+   }
+  }catch(e){console.warn('[Lovable] Не удалось загрузить настройки из облака:',e.message||e)}
+  finally{loading=false}
+ };
+ const save=async()=>{
+  if(!activeUser||loading)return;
+  const data=snapshot(),encoded=JSON.stringify(data);
+  if(encoded===lastSnapshot)return;
+  const {error}=await db.from('user_settings').upsert({user_id:activeUser,settings:data,updated_at:new Date().toISOString()},{onConflict:'user_id'});
+  if(error){console.warn('[Lovable] Не удалось сохранить настройки:',error.message);return}
+  lastSnapshot=encoded;
+ };
+ const schedule=()=>{
+  if(!activeUser||loading)return;
+  clearTimeout(saveTimer);
+  saveTimer=setTimeout(()=>{save().catch(e=>console.warn('[Lovable] settings save',e))},550);
+ };
+ const activate=async(user)=>{
+  const uid=user?.id||null;
+  if(!uid){activeUser=null;lastSnapshot='';return}
+  if(activeUser===uid)return;
+  activeUser=uid;lastSnapshot='';
+  await restore(uid);
+ };
+ db.auth.getSession().then(({data})=>activate(data?.session?.user)).catch(()=>{});
+ db.auth.onAuthStateChange((event,session)=>{
+  if(event==='SIGNED_OUT'){activeUser=null;lastSnapshot='';return}
+  if(session?.user)setTimeout(()=>activate(session.user),0);
+ });
+ document.addEventListener('click',e=>{if(e.target.closest('.sheet,.grp-ov,.grp-sh'))schedule()},true);
+ document.addEventListener('input',e=>{if(e.target.closest('.sheet,.grp-ov,.grp-sh'))schedule()},true);
+ document.addEventListener('change',e=>{if(e.target.closest('.sheet,.grp-ov,.grp-sh'))schedule()},true);
+ for(const k of LOCAL_KEYS){
+  try{
+   const original=Storage.prototype.setItem;
+   if(!original.__lvWrapped){
+    const wrapped=function(key,value){const r=original.call(this,key,value);if(LOCAL_KEYS.includes(String(key)))schedule();return r};
+    wrapped.__lvWrapped=true;Storage.prototype.setItem=wrapped;
+   }
+  }catch(e){}
+ }
+ addEventListener('pagehide',()=>{if(activeUser)save().catch(()=>{})});
+ window.lvSaveCloudSettings=()=>save();
+})();
+</script>
+
 </body>
 </html>
