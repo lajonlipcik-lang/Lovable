@@ -1,0 +1,9 @@
+{
+  "name": "@lovable/liquid-glass",
+  "version": "1.0.0",
+  "description": "Standalone Liquid Glass interaction and optical UI engine extracted from Lovable",
+  "main": "engine.js",
+  "style": "engine.css",
+  "license": "UNLICENSED",
+  "sideEffects": ["*.css"]
+}
