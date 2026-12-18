@@ -5648,5 +5648,17 @@ PG.eco=()=>{
 })();
 </script>
 
+<script>
+/* Safari compatibility: expose the shared apply dispatcher for inline/classic handlers */
+if(typeof window.apply!=='function'){
+ window.apply=function(mail,state){
+  if(arguments.length===0){
+   if(typeof window.lvApplyEnergyMode==='function')return window.lvApplyEnergyMode();
+   return;
+  }
+  if(typeof window.lvApplyAccountState==='function')return window.lvApplyAccountState(mail,state);
+ };
+}
+</script>
 </body>
 </html>
