@@ -1972,6 +1972,20 @@ h1{font-size:26px!important;margin:4px 16px 2px!important;letter-spacing:-.4px!i
 .ct-sw.on i{transform:translateX(20px)}
 
 
+
+/* Maximum-efficiency mode: no idle GPU animation, blur or expensive filters */
+html.eco *,body.eco *,html.eco *::before,body.eco *::before,html.eco *::after,body.eco *::after{
+ animation:none!important;transition:none!important;scroll-behavior:auto!important;
+ -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+}
+html.eco .wall i,body.eco .wall i,html.eco .orb,body.eco .orb,
+html.eco .fart,body.eco .fart,html.eco .nft-live-dot,body.eco .nft-live-dot,
+html.eco .pt,body.eco .pt{display:none!important}
+html.eco .wall,body.eco .wall{filter:none!important}
+html.eco .wall::after,body.eco .wall::after{display:none!important}
+html.eco-idle *,body.eco-idle *,html.eco-idle *::before,body.eco-idle *::before,
+html.eco-idle *::after,body.eco-idle *::after{animation-play-state:paused!important}
+
 /* === Единый слой тем, .noglass и .eco === */
 .noglass .pf-acts,
 .noglass .nc-sh,
@@ -2751,6 +2765,7 @@ const PG={
 const ADO=['Нет','1 день','1 неделя','1 месяц','3 месяца','6 месяцев','1 год'],ACC=['1 месяц','3 месяца','6 месяцев','12 месяцев','18 месяцев'],CK=`<b style='color:#fff;font-size:19px'>✓</b>`;
 const RL=[['ph','Адрес почты','КТО ВИДИТ МОЙ АДРЕС ПОЧТЫ','Выберите, кто может видеть ваш адрес электронной почты.',2],['seen','Время захода','КТО ВИДИТ, КОГДА Я В СЕТИ','Если вы скроете время захода, вы не сможете видеть его у других. Вместо точного времени будет показано примерное значение (недавно, на этой неделе).',2],['gift','Подарки','КТО ВИДИТ МОИ ПОДАРКИ','Выберите, кто может видеть подарки в вашем профиле.',0],['mus','Сохранённая музыка','КТО ВИДИТ МОЮ МУЗЫКУ','Выберите, кто может видеть музыку, добавленную в профиль.',0],['fw','Пересылка сообщений','КТО МОЖЕТ ССЫЛАТЬСЯ НА МЕНЯ ПРИ ПЕРЕСЫЛКЕ','Если ограничить, в пересланных сообщениях не будет ссылки на ваш аккаунт.',0],['call','Звонки','КТО МОЖЕТ МНЕ ЗВОНИТЬ','Выберите, кто может звонить вам.',1],['vm','Голосовые сообщения','КТО МОЖЕТ ПРИСЫЛАТЬ ГОЛОСОВЫЕ','Выберите, кто может отправлять вам голосовые и видеосообщения.',0],['inv','Приглашения','КТО МОЖЕТ ПРИГЛАШАТЬ МЕНЯ В ГРУППЫ И КАНАЛЫ','Вы можете выбрать, кому разрешено приглашать вас в группы и каналы.',0]];
 Object.assign(ST,{pr:{},bl:[],keys:[],ad:'Нет',acc:'18 месяцев',mail:'',find:1,hr:0,d:{sync:1,sug:1,dr:1},dl:{ph:1,vd:0,vc:1,ts:0},cache:128,eco:0,fd:['Все чаты','Личные','Группы']});
+try{ST.eco=localStorage.getItem('lv_eco')==='1'?1:ST.eco}catch(e){}
 RL.forEach(r=>ST.pr[r[0]]={v:r[4],al:[],nv:[]});ST.pr.pic={v:0,al:[],nv:[]};ST.pr.bio={v:0,al:[],nv:[]};ST.pr.msg={v:0,al:[],nv:[]};
 /* FI minimalist icons defined above */
 let PS;
@@ -2935,7 +2950,7 @@ PG.data=()=>{
   tg(s,ST.dl,k=>{if(k=='ts')upH()});
  });
 };
-PG.eco=()=>pg('Энергосбережение',gp(rw('Энергосбережение',sw('eco',ST.eco)))+ht('Отключает анимации фона и размытие, чтобы экономить заряд.'),s=>tg(s,ST,()=>{document.body.classList.toggle('eco',!!ST.eco);const e=document.querySelector('[data-a=eco] em');if(e)e.textContent=ST.eco?'Вкл.':'Выкл.'}));
+PG.eco=()=>pg('Энергосбережение',gp(rw('Энергосбережение',sw('eco',ST.eco)))+ht('Максимально снижает расход: отключает фоновые эффекты, тяжёлое размытие и постоянную анимацию. При скрытии приложения эффекты автоматически приостанавливаются.'),s=>tg(s,ST,()=>{try{localStorage.setItem('lv_eco',ST.eco?'1':'0')}catch(e){}if(window.lvApplyEnergyMode)window.lvApplyEnergyMode();else{document.body.classList.toggle('eco',!!ST.eco);document.documentElement.classList.toggle('eco',!!ST.eco)}const e=document.querySelector('[data-a=eco] em');if(e)e.textContent=ST.eco?'Вкл.':'Выкл.';if(window.lvSaveCloudSettings)window.lvSaveCloudSettings()}));
 document.addEventListener('click',e=>{const t=e.target.closest('[data-a]');const f=t&&PG[t.dataset.a];if(f)f(t)});
 const UN={'Алина Соколова':'alina_sokolova','Илхам Жан':'ilham_zhan','Дизайн-чат':'design_chat','Мама':'mama','Артём К.':'artem_k','Команда проекта':'team','Лера':'lera','Саша':'sasha','Новости дня':'news_day'};
 function gmenu(s,items,anchor,right){
@@ -3118,8 +3133,9 @@ function measure(){const d=dock.getBoundingClientRect();if(!d.width)return;W=d.w
  $('c1').style.width=$('c2').style.width=W+'px';if(!act){tx=slot(idx);x=tx;v=0}}
 const slot=i=>6+tw*i+(tw-lw)/2;
 const cl=(n,a,b)=>Math.max(a,Math.min(b,n));
-let last=performance.now();
-function frame(t){if(document.querySelector('.sx')||W<=0){last=t;v=0;requestAnimationFrame(frame);return}const dt=Math.min(.033,Math.max(.001,(t-last)/1000));last=t;
+let last=performance.now(),frameId=0;
+function startFrame(){if(frameId||document.hidden||document.body.classList.contains('eco')||!dock.isConnected)return;frameId=requestAnimationFrame(frame)}
+function frame(t){frameId=0;if(document.hidden||document.body.classList.contains('eco')||!dock.isConnected)return;if(W<=0)return;const dt=Math.min(.033,Math.max(.001,(t-last)/1000));last=t;
  const k=act?190:240,c=act?17:21;v=cl(v+(k*(tx-x)-c*v)*dt,-2600,2600);x=cl(x+v*dt,-10,Math.max(-10,W-lw+10));
  if(!act&&Math.abs(tx-x)<0.08&&Math.abs(v)<0.5){x=tx;v=0}
  const ts=act?1.18:1;sv+=(320*(ts-sc)-15*sv)*dt;sc=cl(sc+sv*dt,.92,1.28);
@@ -3132,20 +3148,21 @@ function frame(t){if(document.querySelector('.sx')||W<=0){last=t;v=0;requestAnim
  for(const id of['c1','c2']){const e=$(id);const ms=id=='c2'?m*1.08:m;e.style.left=(-x).toFixed(2)+'px';e.style.transformOrigin=`${cx.toFixed(2)}px 37px`;
   e.style.transform=`scale(${(ms/sx).toFixed(3)},${(ms/sy).toFixed(3)})`}
  tb.forEach((b,i)=>{const o=cl((1-Math.abs(cx-(6+tw*i+tw/2))/(tw*.92))*2.4,0,1);b.style.opacity=NG?1:(1-o*.96).toFixed(2)});
- requestAnimationFrame(frame)}
+ if(act||Math.abs(tx-x)>=0.08||Math.abs(v)>=0.5||Math.abs(1-sc)>=.002||Math.abs(sv)>=.02||Math.abs((act?1:0)-a)>.01)frameId=requestAnimationFrame(frame);
+}
 var downT=0,tm;
-dock.addEventListener('pointerdown',e=>{if(activePid!==null)return;activePid=e.pointerId;try{dock.setPointerCapture(e.pointerId)}catch(_){}clearTimeout(tm);act=true;down=e.clientX;downT=performance.now();move(e);navigator.vibrate&&navigator.vibrate(6)});
+dock.addEventListener('pointerdown',e=>{if(activePid!==null)return;activePid=e.pointerId;try{dock.setPointerCapture(e.pointerId)}catch(_){}clearTimeout(tm);act=true;down=e.clientX;downT=performance.now();move(e);startFrame();navigator.vibrate&&navigator.vibrate(6)});
 dock.addEventListener('pointermove',e=>{if(down!==null&&e.pointerId===activePid)move(e)});
-function move(e){const d=dock.getBoundingClientRect();if(!d.width)return;tx=cl(e.clientX-d.left-lw/2,-4,W-lw+4)}
+function move(e){const d=dock.getBoundingClientRect();if(!d.width)return;tx=cl(e.clientX-d.left-lw/2,-4,W-lw+4);startFrame()}
 function end(e){if(e&&e.pointerId!==undefined&&activePid!==null&&e.pointerId!==activePid)return;if(down===null&&!act)return;
  if(activePid!==null){try{dock.releasePointerCapture(activePid)}catch(_){}activePid=null}
  down=null;const n=cl(Math.round((tx+lw/2-6-tw/2)/tw),0,3);idx=n;tx=slot(n);if(n!==cur)show(n);
- clearTimeout(tm);tm=setTimeout(()=>{act=false},Math.max(0,220-(performance.now()-downT)))}
+ clearTimeout(tm);tm=setTimeout(()=>{act=false;startFrame()},Math.max(0,220-(performance.now()-downT)))}
 dock.addEventListener('pointerup',end);dock.addEventListener('pointercancel',end);
-window.addEventListener('pointerup',end);window.addEventListener('pointercancel',end);window.addEventListener('blur',()=>{activePid=null;down=null;act=false;tx=slot(idx)});
+window.addEventListener('pointerup',end);window.addEventListener('pointercancel',end);window.addEventListener('blur',()=>{activePid=null;down=null;act=false;tx=slot(idx);startFrame()});
 window.addEventListener('orientationchange',()=>setTimeout(measure,120));
 addEventListener('resize',measure);
-measure();syncDockAv();show(2);requestAnimationFrame(t=>{last=t;frame(t)});
+measure();syncDockAv();show(2);
 </script>
 <script>
 const noMo=matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -5320,7 +5337,14 @@ function openChannelTypeStep(data,ov,onBack){
  document.addEventListener('click',e=>{
   if(e.target.closest('.grp-save-btn,#csSave,#geSave,#sd,#cok,#ab,.grp-go,.btn,[data-a=ok]'))setTimeout(saveAll,180);
  });
- setInterval(saveAll,4000);
+ let saveTimer=0;
+ const queueSave=()=>{clearTimeout(saveTimer);saveTimer=setTimeout(saveAll,1300)};
+ document.addEventListener('click',e=>{if(e.target.closest('.sheet,.grp-ov,.grp-sh,.btn,.it,.row,.b,.grp-save-btn'))queueSave()},true);
+ document.addEventListener('input',queueSave,true);
+ document.addEventListener('change',queueSave,true);
+ document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(saveTimer);saveAll()}});
+ window.addEventListener('pagehide',()=>{clearTimeout(saveTimer);saveAll()});
+
 })();
 </script>
 
@@ -5451,6 +5475,7 @@ function openChannelTypeStep(data,ov,onBack){
     for(const k of LOCAL_KEYS){if(Object.prototype.hasOwnProperty.call(local,k)){try{localStorage.setItem(k,String(local[k]))}catch(e){}}}
     try{if(typeof applyChatTheme==='function')applyChatTheme()}catch(e){}
     try{if(typeof setGlass==='function')setGlass()}catch(e){}
+    try{if(window.lvApplyEnergyMode)window.lvApplyEnergyMode()}catch(e){}
     lastSnapshot=JSON.stringify(snapshot());
    }
   }catch(e){console.warn('[Lovable] Не удалось загрузить настройки из облака:',e.message||e)}
@@ -5495,6 +5520,38 @@ function openChannelTypeStep(data,ov,onBack){
  }
  addEventListener('pagehide',()=>{if(activeUser)save().catch(()=>{})});
  window.lvSaveCloudSettings=()=>save();
+})();
+</script>
+
+
+<script>
+/* Adaptive power management */
+(()=>{
+ let lowBattery=false,battery=null;
+ const apply=()=>{
+  const manual=!!(window.ST&&ST.eco);
+  const active=manual||lowBattery;
+  document.documentElement.classList.toggle('eco',active);
+  document.body.classList.toggle('eco',active);
+  const idle=document.hidden;
+  document.documentElement.classList.toggle('eco-idle',idle);
+  document.body.classList.toggle('eco-idle',idle);
+ };
+ window.lvApplyEnergyMode=apply;
+ document.addEventListener('visibilitychange',apply,{passive:true});
+ window.addEventListener('pageshow',apply,{passive:true});
+ try{
+  if(navigator.getBattery){
+   navigator.getBattery().then(b=>{
+    battery=b;
+    const update=()=>{lowBattery=!b.charging&&b.level<=0.2;apply()};
+    b.addEventListener('levelchange',update,{passive:true});
+    b.addEventListener('chargingchange',update,{passive:true});
+    update();
+   }).catch(()=>{});
+  }
+ }catch(e){}
+ apply();
 })();
 </script>
 
