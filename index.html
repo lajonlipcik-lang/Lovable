@@ -2420,7 +2420,8 @@ async function lvHydrateAccount(user,profile){
  if(!user||!profile)return;
  const full=profile.display_name||'Пользователь',parts=full.split(' ');
  const avatar=profile.avatar_path?(lvDbCore.storage.from('avatars').getPublicUrl(profile.avatar_path).data.publicUrl):null;
- apply(user.email||'',{id:user.id,first:parts.shift()||'Пользователь',last:parts.join(' '),user:profile.username,bio:profile.about||'',num:profile.serial_number||1,photo:avatar});
+ if(typeof window.lvApplyAccountState!=='function')throw new Error('Не загружен обработчик состояния аккаунта');
+ window.lvApplyAccountState(user.email||'',{id:user.id,first:parts.shift()||'Пользователь',last:parts.join(' '),user:profile.username,bio:profile.about||'',num:profile.serial_number||1,photo:avatar});
  me.avatarPath=profile.avatar_path||null;
  P.splice(0,P.length);
  Object.keys(chats).forEach(k=>delete chats[k]);
@@ -3623,6 +3624,7 @@ function finish(){if(!el)return;const e=el;el=null;box=null;clearInterval(tmr);s
  e.classList.add('out');view.style.animation='auApp .75s cubic-bezier(.2,.9,.25,1)';dock.style.animation='auFade .9s ease';
  setTimeout(()=>{e.remove();view.style.animation='';dock.style.animation=''},900)}
 function apply(m,a){Object.assign(me,{id:a.id||me.id,first:a.first,last:a.last||'',bio:a.bio||'',user:a.user,email:m,num:a.num||1,photo:a.photo||null});ST.mail=m;ls.set(SKEY,m);ls.set(LKEY,m);syncDockAv()}
+window.lvApplyAccountState=apply;
 function saveMe(){if(me.email)putAcc(me.email,{first:me.first,last:me.last,bio:me.bio,user:me.user,num:me.num})}
 addEventListener('pagehide',saveMe);
 
@@ -5573,6 +5575,76 @@ PG.eco=()=>{
   }
  }catch(e){}
  apply();
+})();
+</script>
+
+
+<script>
+/* Lovable global people search: Supabase profiles + local conversations */
+(()=>{
+ const originalSearch=window.openSearch;
+ window.openSearch=function(bar){
+  const o=document.createElement('div');o.className='sx';
+  o.innerHTML='<i class="sxbg"></i><div class="sxt"><label><i class="lbg"></i><svg viewBox="0 0 20 20"><circle cx="8.5" cy="8.5" r="5.5"/><path d="M13 13l4 4"/></svg><input placeholder="Имя, @username или #номер" enterkeyhint="search" autocomplete="off" autocapitalize="off"></label><button class="sxx">✕</button></div><div class="sxb"></div><div class="sxs"><i></i><button>Все</button><button>Люди</button><button>Чаты</button><button>Каналы</button></div>';
+  document.body.appendChild(o);
+  const inp=o.querySelector('input'),body=o.querySelector('.sxb'),tabs=[...o.querySelectorAll('.sxs button')],ink=o.querySelector('.sxs i');
+  let tab=0,closing=false,seq=0,timer=0;
+  const close=()=>{if(closing)return;closing=true;inp.blur();o.remove();if(bar)bar.style.visibility=''};
+  o.querySelector('.sxx').onclick=close;
+  const row=(name,sub,click,photo='')=>{
+   const d=document.createElement('div');d.className='row';
+   d.innerHTML='<div class="av"></div><div class="t"><div class="n"></div><div class="m"></div></div>';
+   const av=d.querySelector('.av');if(photo){const im=document.createElement('img');im.src=photo;im.style.cssText='width:100%;height:100%;object-fit:cover;border-radius:50%';av.appendChild(im)}else av.textContent=(name||'?').trim().slice(0,1).toUpperCase();
+   d.querySelector('.n').textContent=name;d.querySelector('.m').textContent=sub;d.onclick=click;body.appendChild(d);
+  };
+  const render=async()=>{
+   const token=++seq,q=inp.value.trim(),norm=q.replace(/^@/,'').toLowerCase(),num=norm.replace(/^#/,'');
+   body.innerHTML='';
+   if(!q){const local=[...(typeof CH!=='undefined'?[CH]:[]),...(typeof P!=='undefined'?P:[])].filter(p=>p&&!gone.has(p[0]));local.slice(0,12).forEach(p=>row(p[0],p.ch?'Канал':p[2]||'Чат',()=>{close();chatSheet(p)}));return}
+   const local=[...(typeof CH!=='undefined'?[CH]:[]),...(typeof P!=='undefined'?P:[])].filter(p=>p&&!gone.has(p[0]));
+   if(tab===0||tab===2||tab===3){
+    local.filter(p=>{
+     const isChannel=!!p.ch;
+     if(tab===2&&isChannel)return false;if(tab===3&&!isChannel)return false;
+     return (String(p[0]||'')+' '+String(p[2]||'')+' '+String(p.user||'')+' '+String(p.link||'')).toLowerCase().includes(norm);
+    }).forEach(p=>row(p[0],p.ch?'Канал':p[2]||'Чат',()=>{close();chatSheet(p)}));
+   }
+   if((tab===0||tab===1)&&window.lvDb){
+    try{
+     const cols='id,username,display_name,serial_number,avatar_path';
+     const queries=[];
+     if(num&&/^\d+$/.test(num))queries.push(window.lvDb.from('profiles').select(cols).eq('serial_number',Number(num)).limit(10));
+     else{
+      queries.push(window.lvDb.from('profiles').select(cols).ilike('username',norm+'%').limit(15));
+      queries.push(window.lvDb.from('profiles').select(cols).ilike('display_name','%'+q+'%').limit(15));
+     }
+     const results=await Promise.all(queries);
+     if(token!==seq||closing)return;
+     const seen=new Set();
+     for(const res of results){
+      if(res.error)throw res.error;
+      for(const p of res.data||[]){
+       if(seen.has(p.id)||p.id===me.id)continue;seen.add(p.id);
+       const photo=p.avatar_path?window.lvDb.storage.from('avatars').getPublicUrl(p.avatar_path).data.publicUrl:'';
+       row((p.display_name||p.username||'Пользователь')+' · @'+p.username,'Lovable #'+(p.serial_number||'—'),async()=>{
+        close();
+        const conv=await window.lvCreateDirect(p.id);
+        if(!conv)return;
+        const id=typeof conv==='string'?conv:(conv.id||conv.conversation_id);
+        const target=(P||[]).find(x=>x.convId===id)|| (P||[]).find(x=>x.userId===p.id);
+        if(target)chatSheet(target);
+       },photo);
+      }
+     }
+    }catch(e){if(token===seq&&!closing){const m=document.createElement('p');m.className='sxe';m.textContent='Ошибка поиска пользователей: '+(e.message||'проверьте соединение');body.appendChild(m)}}
+   }
+   if(token===seq&&!body.children.length){const m=document.createElement('p');m.className='sxe';m.textContent='Ничего не найдено';body.appendChild(m)}
+  };
+  const setTab=i=>{tab=i;tabs.forEach((b,j)=>b.classList.toggle('on',j===i));ink.style.transform='translateX('+i*100+'%)';render()};
+  tabs.forEach((b,i)=>b.onclick=()=>setTab(i));
+  inp.oninput=()=>{clearTimeout(timer);timer=setTimeout(render,220)};
+  render();setTimeout(()=>inp.focus(),180);
+ };
 })();
 </script>
 
