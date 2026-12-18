@@ -432,6 +432,12 @@ h1.brand .lg{width:28px;height:28px}
 .eco .gb,.eco .box,.eco .bg,.eco .menu,.eco .cap{-webkit-backdrop-filter:none;backdrop-filter:none}
 
 .tx em{max-width:52vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Clear empty states and battery-mode status */
+.lv-empty{margin:28px 18px;padding:22px 18px;border:1px solid rgba(148,163,184,.14);border-radius:20px;background:rgba(255,255,255,.035);display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;color:var(--muted,#9299a5)}
+.lv-empty b{font-size:15px;color:var(--fg,#f4f7fb);font-weight:650}.lv-empty span{font-size:13px;line-height:1.5;max-width:290px}.lv-empty-ic{width:42px;height:42px;display:grid;place-items:center;border-radius:14px;background:rgba(59,130,246,.12);color:#72b8ff}.lv-empty-ic svg{width:25px;height:25px}
+.eco-status{margin:12px 14px 16px;padding:15px 16px;display:flex;align-items:center;gap:12px;border:1px solid rgba(148,163,184,.15);border-radius:18px;background:rgba(255,255,255,.045)}.eco-status.is-on{border-color:rgba(52,211,153,.28);background:rgba(16,185,129,.075)}.eco-status-ic{width:34px;height:34px;display:grid;place-items:center;border-radius:12px;background:rgba(148,163,184,.13);font-size:19px;font-weight:700;color:#aeb9c8}.eco-status.is-on .eco-status-ic{background:rgba(16,185,129,.16);color:#34d399}.eco-status>div{display:flex;flex:1;min-width:0;flex-direction:column;gap:3px}.eco-status b{font-size:14px;color:var(--fg,#f4f7fb)}.eco-status small{font-size:12px;line-height:1.4;color:var(--muted,#9299a5)}.eco-status>i{width:8px;height:8px;border-radius:50%;background:#788596}.eco-status.is-on>i{background:#34d399;box-shadow:0 0 0 4px rgba(52,211,153,.12)}
+html.eco .au-bg i,body.eco .au-bg i,html.eco .gf-glow,body.eco .gf-glow{display:none!important}
+html.eco .ring,body.eco .ring{filter:none!important;box-shadow:none!important}
 /* ===== auth ===== */
 #auth{position:fixed;left:0;top:0;right:0;height:100%;z-index:100;background:#020812;color:#fff;overflow:hidden;display:flex;justify-content:center;transition:opacity .6s ease,transform .6s cubic-bezier(.3,.7,.2,1),filter .6s}
 #auth.out{opacity:0;transform:scale(1.1);filter:blur(12px);pointer-events:none}
@@ -5328,6 +5334,7 @@ function openChannelTypeStep(data,ov,onBack){
   try{if(typeof UN!=='undefined')localStorage.setItem(K_U,JSON.stringify(UN))}catch(e){}
   try{if(typeof LV_USED_LINKS!=='undefined'&&LV_USED_LINKS.size)localStorage.setItem(K_L,JSON.stringify([...LV_USED_LINKS]))}catch(e){}
   try{if(typeof me!=='undefined'){if(me.photo)localStorage.setItem(K_MP,me.photo);else localStorage.removeItem(K_MP)}}catch(e){}
+  try{if(window.lvSaveCloudSettings)window.lvSaveCloudSettings()}catch(e){}
  }
  window.lvSaveAll=saveAll;
  loadAll();
@@ -5525,6 +5532,20 @@ function openChannelTypeStep(data,ov,onBack){
 
 
 <script>
+/* Empty-state clarity: do not make a genuinely empty account look broken. */
+const _lvContactsScreen=S[0],_lvChatsScreen=S[2];
+S[0]=()=>{const out=_lvContactsScreen();return P.filter(p=>(p.c||p.directory)&&!p.ch&&!isGrpChat(p)).length?out:out+'<div class="lv-empty"><div class="lv-empty-ic">'+IC.c+'</div><b>Пока нет других пользователей</b><span>В базе сейчас зарегистрирован только ваш аккаунт. Когда другие люди создадут аккаунты, они появятся здесь.</span></div>'};
+S[2]=()=>{const out=_lvChatsScreen();return P.some(p=>!p.directory)?out:out+'<div class="lv-empty"><b>Пока нет чатов</b><span>Здесь появятся личные диалоги, группы и каналы. Сообщения в созданных диалогах будут сохраняться в облачной базе.</span></div>'};
+/* Make the energy setting explain its actual visual and animation state. */
+PG.eco=()=>{
+ const body=()=>'<div class="eco-status '+(ST.eco?'is-on':'')+'" id="ecoStatus"><span class="eco-status-ic">'+(ST.eco?'✓':'◌')+'</span><div><b id="ecoStatusTitle">'+(ST.eco?'Энергосбережение включено':'Обычный режим')+'</b><small id="ecoStatusText">'+(ST.eco?'Упрощённая графика, минимум свечений и фоновых эффектов.':'Полная графика и плавные визуальные эффекты.')+'</small></div><i></i></div>'+gp(rw('Энергосбережение',sw('eco',ST.eco)))+ht('При включении отключаются декоративные частицы, свечения, тяжёлое размытие и постоянные анимации. Основные функции, чаты и сообщения остаются доступны. Когда приложение скрыто, анимации приостанавливаются автоматически.');
+ pg('Энергосбережение',body(),s=>tg(s,ST,()=>{
+  try{localStorage.setItem('lv_eco',ST.eco?'1':'0')}catch(e){}
+  if(window.lvApplyEnergyMode)window.lvApplyEnergyMode();else{document.body.classList.toggle('eco',!!ST.eco);document.documentElement.classList.toggle('eco',!!ST.eco)}
+  const card=s.querySelector('#ecoStatus');if(card){card.classList.toggle('is-on',!!ST.eco);s.querySelector('.eco-status-ic').textContent=ST.eco?'✓':'◌';s.querySelector('#ecoStatusTitle').textContent=ST.eco?'Энергосбережение включено':'Обычный режим';s.querySelector('#ecoStatusText').textContent=ST.eco?'Упрощённая графика, минимум свечений и фоновых эффектов.':'Полная графика и плавные визуальные эффекты.'}
+  const e=document.querySelector('[data-a=eco] em');if(e)e.textContent=ST.eco?'Вкл.':'Выкл.';if(window.lvSaveCloudSettings)window.lvSaveCloudSettings();
+ }));
+};
 /* Adaptive power management */
 (()=>{
  let lowBattery=false,battery=null;
