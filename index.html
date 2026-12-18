@@ -5529,7 +5529,7 @@ function openChannelTypeStep(data,ov,onBack){
 (()=>{
  let lowBattery=false,battery=null;
  const apply=()=>{
-  const manual=!!(window.ST&&ST.eco);
+  const manual=typeof ST!=='undefined'&&!!ST.eco;
   const active=manual||lowBattery;
   document.documentElement.classList.toggle('eco',active);
   document.body.classList.toggle('eco',active);
