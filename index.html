@@ -2468,7 +2468,9 @@ async function lvHydrateAccount(user,profile){
  }
  const sorted=await Promise.all(P.map(async p=>{if(p.convId){const {data}=await lvDbCore.from('messages').select('body,created_at').eq('conversation_id',p.convId).is('deleted_at',null).order('created_at',{ascending:false}).limit(1);if(data?.[0]){p[2]=data[0].body||'Вложение';p[3]=new Date(data[0].created_at).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}}return p}));
  sorted.sort((a,b)=>{const da=a[3]||'',db=b[3]||'';return db.localeCompare(da)});
- P.splice(0,P.length,...sorted);
+ const seenPeople=new Set();
+ const uniqueSorted=sorted.filter(p=>{const key=p.userId?'user:'+p.userId:(p.convId?'conversation:'+p.convId:null);if(!key)return true;if(seenPeople.has(key))return false;seenPeople.add(key);return true});
+ P.splice(0,P.length,...uniqueSorted);
  await lvStartRealtime(user);
  show(cur);
 }
@@ -2627,11 +2629,24 @@ async function chatSheet(p){if(p.userId&&!p.convId){const cid=await window.lvCre
  if(p.convId)window.lvActiveChatRender=()=>draw();
  const upd=()=>ab.classList.toggle('has',!!ti.value.trim());
  const fire=()=>{ab.classList.remove('fire');void ab.offsetWidth;ab.classList.add('fire');for(let i=0;i<5;i++){const e=document.createElement('i');e.className='lg pt';e.style.setProperty('--dx',(Math.random()*100-80)+'px');e.style.setProperty('--dy',-(40+Math.random()*90)+'px');e.style.animationDelay=i*45+'ms';ab.appendChild(e);setTimeout(()=>e.remove(),1200)}};
- const send=async()=>{const t=ti.value.trim();if(!t)return;if(p.ch&&!p.owner&&!p.allowWrite)return;if(p.convId){const saved=await lvSendMessage(p.convId,t,null,null,reply&&reply.id||null);if(!saved)return;m.push({...saved,q:reply});reply=null;rp.hidden=true;ti.value='';ti.style.height='auto';fire();draw(false,m.length-1);p[2]=t;p[3]=hm();return}m.push({t,o:p.ch&&p.owner?0:1,tm:hm(),q:p.ch?null:reply});reply=null;rp.hidden=true;ti.value='';ti.style.height='auto';fire();setTimeout(upd,650);navigator.vibrate&&navigator.vibrate(8);
-  if(p.ch&&p.owner&&!p.convId){draw(false,m.length-1);p[2]=t;p[3]=hm();if(window.lvPublishPost)window.lvPublishPost(t);return}
-  if(isG){draw(false,m.length-1);p[2]=t;p[3]=hm();return}
-  draw(true,m.length-1);st.textContent='печатает…';
-  setTimeout(()=>{m.push({t:RP[Math.random()*RP.length|0],o:0,tm:hm()});st.textContent='в сети';draw(false,m.length-1)},1300)};
+ let sending=false;
+ const send=async()=>{
+  if(sending)return;
+  const t=ti.value.trim();if(!t)return;if(p.ch&&!p.owner&&!p.allowWrite)return;
+  sending=true;ab.disabled=true;
+  try{
+   if(p.convId){
+    const saved=await lvSendMessage(p.convId,t,null,null,reply&&reply.id||null);
+    if(!saved)return;
+    m.push({...saved,q:reply});reply=null;rp.hidden=true;ti.value='';ti.style.height='auto';fire();draw(false,m.length-1);p[2]=t;p[3]=hm();return;
+   }
+   m.push({t,o:p.ch&&p.owner?0:1,tm:hm(),q:p.ch?null:reply});reply=null;rp.hidden=true;ti.value='';ti.style.height='auto';fire();setTimeout(upd,650);navigator.vibrate&&navigator.vibrate(8);
+   if(p.ch&&p.owner&&!p.convId){draw(false,m.length-1);p[2]=t;p[3]=hm();if(window.lvPublishPost)await window.lvPublishPost(t);return}
+   if(isG){draw(false,m.length-1);p[2]=t;p[3]=hm();return}
+   draw(true,m.length-1);st.textContent='печатает…';
+   setTimeout(()=>{m.push({t:RP[Math.random()*RP.length|0],o:0,tm:hm()});st.textContent='в сети';draw(false,m.length-1)},1300);
+  }finally{sending=false;ab.disabled=false;upd()}
+ };
  ab.onclick=()=>{if(ab.classList.contains('has'))send()};
  ti.oninput=()=>{ti.style.height='auto';ti.style.height=Math.min(ti.scrollHeight,110)+'px';upd()};
  const fc=document.createElement('input');fc.type='file';fc.accept='image/*';fc.hidden=true;s.appendChild(fc);
