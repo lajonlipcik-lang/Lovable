@@ -2451,10 +2451,12 @@ async function lvLoadMessages(conversationId){
  return await Promise.all((data||[]).map(async x=>({id:x.id,t:x.body||'',img:x.media_path?await lvSignedMedia(x.media_path):'',o:x.sender_id===me.id,tm:new Date(x.created_at).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}),mediaPath:x.media_path,mediaType:x.media_type,replyTo:x.reply_to})));
 }
 async function lvCreateConversation(kind,title,description='',settings={},photoData='',extra={}){
- const payload={kind,title:title||null,description,settings,created_by:me.id,...extra};
+ const {data:{user},error:authError}=await lvDbCore.auth.getUser();
+ if(authError||!user){lvToast('Сессия входа не найдена. Войдите в аккаунт и повторите попытку.');return null}
+ const payload={kind,title:title||null,description,settings,...extra,created_by:user.id};
  const {data:c,error}=await lvDbCore.from('conversations').insert(payload).select('id').single();
  if(error){lvToast('Не удалось создать чат: '+error.message);return null}
- const {error:meError}=await lvDbCore.from('conversation_members').insert({conversation_id:c.id,user_id:me.id,role:'owner'});
+ const {error:meError}=await lvDbCore.from('conversation_members').insert({conversation_id:c.id,user_id:user.id,role:'owner'});
  if(meError){await lvDbCore.from('conversations').delete().eq('id',c.id);lvToast('Не удалось добавить владельца: '+meError.message);return null}
  let photoPath=null;
  if(photoData){
