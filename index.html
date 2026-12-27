@@ -2161,7 +2161,7 @@ function show(i){
  view.innerHTML=S[i]();view.scrollTop=0;
  view.onscroll=i==3?()=>{const h=$('ph');h&&h.classList.toggle('sm',view.scrollTop>170)}:null;
  if(i==1)initNFT();if(typeof syncDockAv==='function')syncDockAv();
- if(was){lovableIntroPlayed=true;requestAnimationFrame(()=>{if(cur===2)playLovableIntro()})}
+ if(was){requestAnimationFrame(()=>{if(cur===2)playLovableIntro()})}
 }
 function bindSet(){const R=document.documentElement.style;
  r1.oninput=()=>{cfg.mag=+r1.value;v1.textContent=r1.value+'×'};
