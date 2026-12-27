@@ -81,8 +81,13 @@ input{background:none;border:0;outline:0;color:#fff;font:inherit;font-size:17px;
 .sc{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch}
 .sheet>.ph{position:relative;top:0;margin:0;flex:none}
 .lg{display:inline-block;width:1em;height:1em;flex:none;background:linear-gradient(135deg,#8fb8ff,#f1f6ff);-webkit-mask:var(--logo) center/contain no-repeat;mask:var(--logo) center/contain no-repeat}
-h1.brand{display:flex;align-items:center;gap:10px}h1.brand .lg{width:38px;height:38px;animation:fl 5s ease-in-out infinite}
-@keyframes fl{50%{transform:translateY(-3px) rotate(-4deg)}}
+h1.brand{display:flex;align-items:center;gap:10px;position:relative;overflow:visible}
+h1.brand .lg{width:38px;height:38px;position:relative;z-index:2;animation:none;flex:none}
+h1.brand .brand-name{position:relative;z-index:1;display:inline-block;white-space:nowrap}
+h1.brand .brand-name::after{content:attr(data-label);position:absolute;inset:0;color:transparent;background:linear-gradient(105deg,transparent 34%,#7ea2ff 49%,rgba(126,162,255,.2) 55%,transparent 68%);background-size:220% 100%;background-position:200% 0;-webkit-background-clip:text;background-clip:text;pointer-events:none;opacity:0}
+h1.brand .brand-name.brand-shine::after{opacity:1;animation:lovableBrandShine 1.1s ease-out 1 both}
+@keyframes lovableBrandShine{0%{background-position:200% 0;opacity:0}12%{opacity:1}100%{background-position:-20% 0;opacity:0}}
+#view{overflow-x:clip}
 .sheet.chat{overflow:hidden;background:#050914}
 .wall{position:absolute;inset:0;overflow:hidden;z-index:0;background:#060b1f}
 .wall i{position:absolute;width:70vmax;height:70vmax;border-radius:50%;filter:blur(48px);opacity:.5;animation:dr 20s ease-in-out infinite alternate;will-change:transform;transition:background 1s}
@@ -2102,11 +2107,58 @@ const chRow=()=>`<div class="row" data-official-channel="1"><div class="av chav"
 const S=[
  ()=>{const cs=P.filter(p=>!p.ch&&!isGrpChat(p));return `<h1>Контакты</h1><p class="sub">${cs.length} человек</p>`+cs.map(p=>`<div class="row">${av(p)}<div class="t"><div class="n">${p[0]}</div><div class="m">в сети недавно</div></div></div>`).join('')},
  ()=>nftView(),
- ()=>`<div class="brand-row"><h1 class="brand"><i class="lg"></i>Lovable</h1><button type="button" class="compose-fab" id="newCommBtn" aria-label="Создать"><svg viewBox="0 0 24 24"><path d="M11 4H6a2 2 0 00-2 2v12a2 2 0 002 2h12a2 2 0 002-2v-5"/><path d="M18.5 2.5a2.1 2.1 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg></button></div>`+chRow()+rows(p=>`<div class="row">${av(p)}<div class="t"><div class="n">${p[0]}</div><div class="m">${p[2]}</div></div><div style="text-align:right"><div class="tm">${p[3]}</div>${p[4]?`<div class="cnt" style="margin-top:4px;display:inline-block">${p[4]}</div>`:''}</div></div>`),
+ ()=>`<div class="brand-row"><h1 class="brand"><i class="lg" aria-hidden="true"></i><span class="brand-name" data-label="Lovable">Lovable</span></h1><button type="button" class="compose-fab" id="newCommBtn" aria-label="Создать"><svg viewBox="0 0 24 24"><path d="M11 4H6a2 2 0 00-2 2v12a2 2 0 002 2h12a2 2 0 002-2v-5"/><path d="M18.5 2.5a2.1 2.1 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg></button></div>`+chRow()+rows(p=>`<div class="row">${av(p)}<div class="t"><div class="n">${p[0]}</div><div class="m">${p[2]}</div></div><div style="text-align:right"><div class="tm">${p[3]}</div>${p[4]?`<div class="cnt" style="margin-top:4px;display:inline-block">${p[4]}</div>`:''}</div></div>`),
  ()=>prof()
 ];
 let cur=2,cfg={mag:1.18,jelly:1};
-function show(i){cur=i;dock.style.opacity='';if(typeof idx!=='undefined'&&typeof slot==='function'&&typeof W!=='undefined'&&W>0){idx=i;tx=slot(i);if(!act){v=0}}document.body.classList.toggle('in-prof',i==3);document.body.classList.toggle('in-nft',i==1);view.innerHTML=S[i]();view.scrollTop=0;view.onscroll=i==3?()=>{const h=$('ph');h&&h.classList.toggle('sm',view.scrollTop>170)}:null;if(i==1)initNFT();if(typeof syncDockAv==='function')syncDockAv()}
+let lovableIntroPlayed=false,lovableIntroAnimations=[];
+function cancelLovableIntro(){
+ lovableIntroAnimations.forEach(a=>{try{a.cancel()}catch(_){}});lovableIntroAnimations=[];
+ const h=view.querySelector('.brand');if(h){const n=h.querySelector('.brand-name');if(n)n.classList.remove('brand-shine');}
+}
+function playLovableIntro(){
+ const h=view.querySelector('.brand'),icon=h&&h.querySelector('.lg'),name=h&&h.querySelector('.brand-name');
+ if(!h||!icon||!name)return;
+ cancelLovableIntro();
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches){icon.style.transform='none';icon.style.filter='none';name.style.transform='none';name.style.opacity='1';name.style.filter='none';name.style.clipPath='inset(-20% -10% -20% 0)';return}
+ const ir=icon.getBoundingClientRect(),nr=name.getBoundingClientRect();
+ const mid=window.innerWidth/2-(ir.left+ir.width/2);
+ const far=window.innerWidth-ir.left+ir.width+24;
+ const titleShift=mid-nr.width/2;
+ const opts={duration:2600,fill:'both'};
+ const ia=icon.animate([
+  {offset:0,transform:`translateX(${far}px) rotate(360deg) scale(.6)`,filter:'drop-shadow(0 0 14px #5b85ff)',easing:'cubic-bezier(.2,.8,.2,1)'},
+  {offset:.45,transform:`translateX(${mid}px) rotate(0deg) scale(1.1)`,filter:'drop-shadow(0 0 14px #5b85ff)'},
+  {offset:.53,transform:`translateX(${mid}px) scale(1.2,.95)`,filter:'drop-shadow(0 0 14px #5b85ff)'},
+  {offset:.61,transform:`translateX(${mid}px) scale(1.03,1.13)`,filter:'drop-shadow(0 0 14px #5b85ff)',easing:'cubic-bezier(.6,0,.2,1)'},
+  {offset:1,transform:'translateX(0) scale(1)',filter:'none'}
+ ],opts);
+ const na=name.animate([
+  {offset:0,transform:`translateX(${titleShift}px) scale(.3)`,opacity:0,filter:'blur(8px)',clipPath:'inset(-20% 100% -20% 0)'},
+  {offset:.61,transform:`translateX(${titleShift}px) scale(.3)`,opacity:0,filter:'blur(8px)',clipPath:'inset(-20% 100% -20% 0)',easing:'cubic-bezier(.6,0,.2,1)'},
+  {offset:1,transform:'none',opacity:1,filter:'blur(0)',clipPath:'inset(-20% -10% -20% 0)'}
+ ],opts);
+ lovableIntroAnimations=[ia,na];
+ Promise.all([ia.finished.catch(()=>{}),na.finished.catch(()=>{})]).then(()=>{
+  if(!view.contains(name)||!view.contains(icon))return;
+  icon.style.transform='none';icon.style.filter='none';
+  name.style.transform='none';name.style.opacity='1';name.style.filter='none';name.style.clipPath='inset(-20% -10% -20% 0)';
+  name.classList.remove('brand-shine');void name.offsetWidth;name.classList.add('brand-shine');
+  setTimeout(()=>name.classList.remove('brand-shine'),1150);
+  lovableIntroAnimations=[];
+ });
+}
+function show(i){
+ const was=i===2&&(!lovableIntroPlayed||cur!==2);
+ if(i!==2)cancelLovableIntro();
+ cur=i;dock.style.opacity='';
+ if(typeof idx!=='undefined'&&typeof slot==='function'&&typeof W!=='undefined'&&W>0){idx=i;tx=slot(i);if(!act){v=0}}
+ document.body.classList.toggle('in-prof',i==3);document.body.classList.toggle('in-nft',i==1);
+ view.innerHTML=S[i]();view.scrollTop=0;
+ view.onscroll=i==3?()=>{const h=$('ph');h&&h.classList.toggle('sm',view.scrollTop>170)}:null;
+ if(i==1)initNFT();if(typeof syncDockAv==='function')syncDockAv();
+ if(was){lovableIntroPlayed=true;requestAnimationFrame(()=>{if(cur===2)playLovableIntro()})}
+}
 function bindSet(){const R=document.documentElement.style;
  r1.oninput=()=>{cfg.mag=+r1.value;v1.textContent=r1.value+'×'};
  r2.oninput=()=>{R.setProperty('--blur',r2.value+'px');v2.textContent=r2.value};
