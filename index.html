@@ -2861,6 +2861,20 @@ const pvr=()=>{if(PS&&document.body.contains(PS))PS.querySelector('.sc').innerHT
 function blk(p){if(!ST.bl.includes(p[0]))ST.bl.push(p[0]);try{localStorage.setItem('lv_bl',JSON.stringify(ST.bl))}catch(e){}pvr()}
 function unblk(p){const i=ST.bl.indexOf(p[0]);if(i>-1)ST.bl.splice(i,1);try{localStorage.setItem('lv_bl',JSON.stringify(ST.bl))}catch(e){}pvr()}
 try{const _bl=JSON.parse(localStorage.getItem('lv_bl')||'null');if(Array.isArray(_bl))ST.bl=_bl}catch(e){}
+function showDelConfirm(scope,bubble,author,onConfirm,isOwn){
+ const ov=document.createElement('div');ov.className='gf-ov';
+ ov.innerHTML=`<div class="gf-sh" style="max-width:390px">
+  <div class="gf-title" style="margin:6px 0 6px"><b>Удалить сообщение?</b></div>
+  <div class="sg-sub" style="margin:0 0 16px;line-height:1.4">Сообщение будет удалено. Это действие нельзя отменить.</div>
+  <button type="button" class="gf-ok" id="sdGo" style="background:linear-gradient(180deg,#ff5e54,#e53935);box-shadow:0 8px 20px rgba(229,57,53,.3)">Удалить</button>
+  <button type="button" class="pf-act" id="sdCancel" style="text-align:center;color:rgba(255,255,255,.8);margin-top:8px;border-radius:99px;background:rgba(255,255,255,.08);padding:12px">Отмена</button>
+ </div>`;
+ const close=()=>{ov.style.transition='opacity .16s ease';ov.style.opacity='0';setTimeout(()=>ov.remove(),170)};
+ ov.onclick=e=>{if(e.target===ov)close()};
+ ov.querySelector('#sdCancel').onclick=close;
+ ov.querySelector('#sdGo').onclick=()=>{close();if(typeof onConfirm==='function')onConfirm()};
+ document.body.appendChild(ov);
+}
 function confirmBlockSheet(p,isBlocked,onDone){
  const n0=p[0]||'пользователя';
  const ov=document.createElement('div');ov.className='gf-ov';
