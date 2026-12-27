@@ -2074,6 +2074,7 @@ html.eco-idle *::after,body.eco-idle *::after{animation-play-state:paused!import
   </div>
 </div>
 <script>
+var PG={};
 const IC={
  nft:'<svg viewBox="0 0 30 30" style="fill:none;stroke:currentColor;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round"><path d="M9 5.5h12l5 6.5-11 13L4 12z" fill="currentColor" fill-opacity=".18"/><path d="M4 12h22M11 5.5L9.5 12 15 25l5.5-13L19 5.5"/></svg>',
  c:'<svg viewBox="0 0 30 30" style="fill:none;stroke:currentColor;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round"><rect x="4" y="4.5" width="22" height="21" rx="7" fill="currentColor" fill-opacity=".16"/><circle cx="15" cy="12" r="3.6" fill="currentColor" fill-opacity=".28"/><path d="M9.5 21c1.1-2.9 3.1-4.3 5.5-4.3s4.4 1.4 5.5 4.3"/></svg>',
@@ -2763,7 +2764,7 @@ function qrSheet(){let h=0;for(const c of me.user)h=(h*31+c.charCodeAt(0))>>>0;c
  for(let y=0;y<N;y++)for(let x=0;x<N;x++){if((x<8&&y<8)||(x>16&&y<8)||(x<8&&y>16))continue;h=(Math.imul(h,1664525)+1013904223)>>>0;if(h>>>16&1)r+=`<rect x='${x}' y='${y}' width='1' height='1'/>`}
  const F=(x,y)=>`<path fill-rule='evenodd' d='M${x} ${y}h7v7h-7zM${x+1} ${y+1}v5h5v-5z'/><rect x='${x+2}' y='${y+2}' width='3' height='3'/>`;
  pg('QR-код',`<div class='qr'><svg viewBox='0 0 25 25'>${r}${F(0,0)}${F(18,0)}${F(0,18)}</svg></div><div class='hint' style='text-align:center'>@${me.user}</div>`+gp(`<div class='it' id='qc' style='justify-content:center;min-height:52px;color:var(--blue);font-weight:600'>Скопировать ссылку</div>`),s=>{s.querySelector('#qc').onclick=e=>{navigator.clipboard&&navigator.clipboard.writeText('https://lovable.app/'+me.user).catch(()=>{});e.currentTarget.textContent='Скопировано'}})}
-const PG={
+PG={
  qr:()=>qrSheet(),
  search:()=>pg('Поиск',`<div class='grp'><div class='it'><input id='sq' placeholder='Поиск по контактам'></div></div><div id='sr'></div>`,s=>lst(s,[CH,...P].filter(p=>!gone.has(p[0])).map(p=>[p[0],p[2],p]),x=>chatSheet(x[2]))),
  bd:t=>{const i=document.createElement('input');i.type='date';i.style.cssText='position:fixed;opacity:0;pointer-events:none';document.body.appendChild(i);i.onchange=()=>{t.querySelector('em').textContent=i.value.split('-').reverse().join('.');i.remove()};i.showPicker?i.showPicker():i.click()},
